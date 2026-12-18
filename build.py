@@ -4,11 +4,11 @@ os.makedirs('pwa',exist_ok=True)
 p=s.replace('</title>','</title>\n<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#1b3fae">',1)
 p=p.replace('</body>',"<script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js')</script></body>")
 p=p.replace('Open the online version of this app in Claude and it appears here.','It runs in the online version of this app in Claude. Use the progress code to bring your mistakes there.')
-open('pwa/index.html','w').write(p);[shutil.copy(x,'pwa') for x in('lessons.js','sounds.js','audio.js','pics.js')];shutil.copytree('bus','pwa/bus',dirs_exist_ok=True)
+open('pwa/index.html','w').write(p);[shutil.copy(x,'pwa') for x in('lessons.js','sounds.js','audio.js','pics.js','edito.js')];shutil.copytree('bus','pwa/bus',dirs_exist_ok=True)
 open('pwa/manifest.webmanifest','w').write('{"name":"French trainer","short_name":"French","start_url":"./","scope":"./","display":"standalone","background_color":"#1b3fae","theme_color":"#1b3fae","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}')
 open('pwa/sw.js','w').write("""// Network first, so updates arrive when online; saved copy when offline. Change C when you change files.
-const C='fr-v6',B=['d1','d2','d3','d4','d5','d6','d7','sounds'].map(x=>'bus/'+x+'.mp3');
-const F=['./','index.html','lessons.js','sounds.js','audio.js','pics.js','manifest.webmanifest','icon-192.png','icon-512.png',...B];
+const C='fr-v7',B=['d1','d2','d3','d4','d5','d6','d7','sounds'].map(x=>'bus/'+x+'.mp3');
+const F=['./','index.html','lessons.js','sounds.js','audio.js','pics.js','edito.js','manifest.webmanifest','icon-192.png','icon-512.png',...B];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Audio players ask for byte ranges, so cut them out of the saved file.
@@ -47,7 +47,7 @@ for n in(192,512):
     d.text((n/2,n/2),'Fr',font=f,fill='white',anchor='mm');i.save(f'pwa/icon-{n}.png')
 
 h=s.replace('<script src="audio.js" async></script>','<script>window.SINGLE=1</script>')
-for f in('lessons.js','sounds.js','pics.js','audio.js'):
+for f in('lessons.js','sounds.js','pics.js','edito.js','audio.js'):
     c=open(f).read()
     if f=='audio.js':h=h.replace('<script>window.SINGLE=1</script>','<script>window.SINGLE=1;\n'+c+'</script>')
     else:h=h.replace(f'<script src="{f}"></script>','<script>\n'+c+'</script>')
