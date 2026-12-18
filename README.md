@@ -42,4 +42,6 @@ Never add the textbook or its PDF here.
 
 ## Credits
 
+Pictures: OpenMoji (openmoji.org), CC BY-SA 4.0.
+
 Recorded French: Piper voice from the SIWIS French Speech Synthesis Database, University of Edinburgh, CC BY 4.0. English: LJ Speech, public domain.
