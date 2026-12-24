@@ -1,27 +1,25 @@
-# French app kit, for Claude
+# How to change the French trainer
 
-Use this to add lessons or change the French trainer app. `index.html` is the app, `lessons.js` the lessons, `sounds.js` the pronunciation course and ear-training pairs, `audio.js` the recorded speech.
+For Claude, or anyone who edits the app.
 
 ## Add a lesson
 
-1. Add an object to `lessons.js` in the same shape, with a new id such as `d8`.
-2. Make its audio (below), or skip that: the app then uses the device's French voice.
-3. Run `python3 build.py` beside these files. It writes `pwa/` (the installable app) and `French trainer.html` (the single offline file). It needs Pillow. Add the new bus track to the list in the `sw.js` part, and raise the cache name `fr-v2`.
-4. Update the online app at the link in the handover file with the changed files only. Keep its capabilities: db, sample, tts, dictation.
+1. Add an object to `js/data/lessons-2.js` in the same shape, with a new id. Keep existing ids: saved progress uses them. The third part of a vocabulary item is an emoji, which picks its picture.
+2. New male speaker in a dialogue? Add the name to `js/data/speakers.js`.
+3. Pictures: `npm i openmoji svgo` in some folder, then `NODE_PATH=<folder>/node_modules node tools/build-pics.js`.
+4. Recordings: see below. Without them the app uses Claude's voice online, or the phone's French voice.
+5. Run `node --test tests/data.test.js`. It says what is missing.
+6. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
 
-Keep existing lesson ids, because saved progress uses them.
+## Recordings
 
-## Make audio
+`node tools/voice-list.js > list.json` lists every text. What worked best, checked with Whisper small:
 
-`gen.py` expects Linux, Node, ffmpeg, espeak-ng and the Python packages `sherpa-onnx==1.13.8`, `soundfile`, `numpy` and `praat-parselmouth`. Version 2 of sherpa-onnx cannot read French text by itself.
+- **Sentences, woman**: Kokoro v1.0, voice `ff_siwis`, through the Python package `kokoro-onnx`, language `fr-fr`, speed 0.88. Kokoro inside sherpa-onnx reads French as English: do not use it.
+- **Single words and numbers**: Piper `fr_FR-siwis-medium` (the same speaker), speed 0.7 to 0.9. Kokoro adds small noises to single words.
+- **Men**: Piper `fr_FR-tom-medium`, speed 0.88. Piper French needs `sherpa-onnx==1.13.8`; version 2 cannot read French text.
+- **English in the audio lessons**: Kokoro `af_heart`, speed 0.95.
 
-Models, from the k2-fsa/sherpa-onnx GitHub releases:
+`tools/pack-audio.py` trims and levels the clips, joins them into `voice/`, writes `js/data/voice-index.js`, and with `--bus` builds the tracks. To replace one clip, the whole pack has to be written again, because the index holds byte positions.
 
-- `tts-models`: `vits-piper-fr_FR-siwis-medium` (unpacked to `siwis`), `vits-piper-en_US-ljspeech-medium` and `vits-piper-fr_FR-upmc-medium` (unpacked to `x-<name>`)
-- `asr-models`: `sherpa-onnx-whisper-small`, to check the speech
-
-Paths are set by `T` at the top of `gen.py`. It regenerates every clip, so for a few new lines reuse its functions and add only the new keys. The last takes of some words (café, bureau, au, seau, avez, allez, parlez, letter names) were chosen by hand-tuned retakes, so keep those from `audio.js`.
-
-For single words, several takes are made and the one whose vowel formants are closest to the target is kept. Voice two is voice one lowered, because the free male voices blurred u and ou.
-
-Voice credit: SIWIS French Speech Synthesis Database, University of Edinburgh, CC BY 4.0.
+The clips for sound pairs, letters and the words of lessons 1 to 7 were hand-picked for version 1. They live in the `snd`, `words` and `d1` to `d7` packs: cut them out of the packs again with the index if you rebuild.
