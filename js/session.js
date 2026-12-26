@@ -2,16 +2,27 @@
 {
 const { E, icon, X, SK } = FT, $ = s => document.querySelector(s), PKEY = 'frtrainer-session';
 let P = null;
-const keep = () => { try { P ? localStorage.setItem(PKEY, JSON.stringify(P)) : localStorage.removeItem(PKEY); } catch {} };
-const saved = () => { try { const p = JSON.parse(localStorage.getItem(PKEY) || 'null'); return p && Array.isArray(p.list) && p.i < p.list.length && p.i > 0 && Date.now() - p.t0 < 3 * 864e5 && p.list.every(x => X[x.t]) ? p : null; } catch { return null; } };
+// Every session that was left in the middle keeps its place, under the same name as its task: "stop:d1-learn", "words", "num".
+const name = p => p.kind === 'num' || !p.arg ? p.kind : p.kind + ':' + p.arg, DAY = 864e5;
+const slots = () => { try { let o = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; if (Array.isArray(o.list)) o = { [name(o)]: o }; return Object.fromEntries(Object.entries(o).filter(([, p]) => p && Array.isArray(p.list) && p.i < p.list.length && Date.now() - p.t1 < 3 * DAY && p.list.every(x => X[x.t])).sort((a, b) => b[1].t1 - a[1].t1).slice(0, 6)); } catch { return {}; } };
+const put = (k, p) => { const o = slots(); delete o[k]; if (p) o[k] = p; try { localStorage.setItem(PKEY, JSON.stringify(o)); } catch {} };
+const keep = () => { if (P && !P.over) put(name(P), P); };
+// The place in one task, or the one left last.
+const saved = v => { const o = slots(), p = v ? o[v] : Object.values(o).find(x => x.i > 0); return p && (p.i > 0 || p.res) ? p : null; };
 const quiet = () => FT.setting('auto', 1) === 0;
 // kind: stop, words, num, ear, sound, fix, test
 const start = (kind, arg, list, o = {}) => {
   if (!list.length) return false;
   FT.stop(); FT.track.pause(); P = { kind, arg, list, i: 0, st: {}, res: null, sk: {}, bad: [], words: {}, xp: 0, n: 0, t0: Date.now(), t1: Date.now(), used: 0, title: '', k: 'R', ...o };
-  if (kind === 'stop') { const l = arg.split('-')[0]; FT.warm(l); if (arg.endsWith('-learn')) FT.warm('x1-' + l); } keep(); show(1); return true;
+  warm(); keep(); show(1); return true;
 };
-const resume = () => { P = saved(); if (!P) return false; P.t1 = Date.now(); FT.stop(); show(1); return true; };
+const warm = () => { if (P.kind !== 'stop') return; const l = P.arg.split('-')[0]; FT.warm(l); if (P.arg.endsWith('-learn')) FT.warm('x1-' + l); };
+// Back to the saved place. After a long break the last three new words come first.
+const resume = (v, id) => {
+  const p = saved(v); if (!p) return false; FT.stop(); FT.track.pause(); P = p; if (id) P.id = id;
+  if (Date.now() - P.t1 > DAY / 3) P.list.splice(P.i + (P.res ? 1 : 0), 0, ...P.list.slice(0, P.i).filter(x => x.t === 'word' && !x.again).slice(-3).map(x => ({ ...x, again: 1 })));
+  P.back = 1; P.t1 = Date.now(); warm(); keep(); show(1); return true;
+};
 const clock = () => { const n = Date.now(); P.used += Math.min(90e3, n - P.t1); P.t1 = n; };
 const show = top => {
   const box = $('#player'); if (!P) { box.hidden = true; document.body.classList.remove('busy'); return; }
@@ -20,7 +31,7 @@ const show = top => {
   document.body.classList.add('busy'); box.hidden = false; box.dataset.k = k;
   const y = $('#pbody')?.scrollTop || 0;
   box.innerHTML = `<div class="ptop"><button class="round ghost" data-a="quit" aria-label="Leave this session">${icon('x')}</button><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.list.length}" aria-valuenow="${P.i}" aria-label="Progress"><i style="width:${(P.i + (r ? 1 : 0)) / P.list.length * 100}%"></i></div><span class="chip">${icon(k)}${SK[k]}</span></div>
-<div id="pbody"><div class="ex ex-${ex.t}">${ex.again ? '<p class="again">Once more</p>' : ''}${x.html(ex, P.st, r)}</div></div>
+<div id="pbody">${P.back ? `<p class="back"><span>You are back where you stopped.</span><button class="link" data-a="again" data-v="${E(name(P))}">Start again</button></p>` : ''}<div class="ex ex-${ex.t}">${ex.again ? '<p class="again">Once more</p>' : ''}${x.html(ex, P.st, r)}</div></div>
 <div class="pfoot ${r && !r.quiet ? (r.ok ? 'yes' : 'no') : ''}" ${r ? 'role="status"' : ''}>${r && !r.quiet ? feedback(ex, r) : ''}<div class="fbtn">${!r && (x.skip || ex.t === 'say') ? `<button class="btn soft" data-a="skip">${ex.t === 'say' ? (FT.canHear ? 'Can’t speak now' : 'I said it') : 'Skip'}</button>` : ''}${ex.t === 'say' && !r ? '' : `<button class="btn main" data-a="next" id="go" ${ready ? '' : 'disabled'}>${r ? 'Continue' : x.free ? x.go : 'Check'}</button>`}${r && !r.ok && ex.t === 'say' ? '<button class="btn soft" data-a="retry">Try again</button>' : ''}</div></div>`;
   const b = $('#pbody'); b.scrollTop = top ? 0 : y;
   if (top) { x.after?.(ex); const a = x.auto?.(ex); if (a && !quiet()) setTimeout(() => P && P.list[P.i] === ex && !P.res && FT.say(a[0], { v: a[1] }), 260); if (ex.t === 'num' && !quiet()) setTimeout(() => P && P.list[P.i] === ex && FT.sayNumber(ex.n), 260); if (/^(gap|type|dict|num)$/.test(ex.t) && !ex.o && matchMedia('(pointer:fine)').matches) $('#ans')?.focus(); }
@@ -60,7 +71,7 @@ const next = () => {
   if (ex.t === 'dlg') gain('L', 2); if (ex.t === 'passage') gain('R', 2);
   step();
 };
-const step = () => { clock(); FT.stop(); FT.hush(); P.i++; P.st = {}; P.res = null; if (P.i >= P.list.length) return end(); keep(); show(1); };
+const step = () => { clock(); FT.stop(); FT.hush(); P.i++; P.back = 0; P.st = {}; P.res = null; if (P.i >= P.list.length) return end(); keep(); show(1); };
 const skip = () => { if (!P || P.res) return; const ex = P.list[P.i]; if (ex.t === 'say' && !FT.canHear) gain('S', 1); P.skipped = (P.skipped || 0) + 1; step(); };
 const end = () => {
   const [a, n] = Object.values(P.sk).reduce((s, v) => [s[0] + v[0], s[1] + v[1]], [0, 0]); P.pc = n ? Math.round(a / n * 100) : null;
@@ -70,7 +81,7 @@ const end = () => {
   if (P.kind === 'num' && P.pc >= 80) { const lv = +FT.setting('nums', 1); if (lv === P.arg && lv < 3) FT.put('set', 'nums', { v: lv + 1 }); }
   if (P.kind === 'test') FT.put('tests', 't' + Date.now(), { p: P.pc ?? 0, sk: Object.fromEntries(Object.entries(P.sk).map(([k, v]) => [k, Math.round(v[0] / v[1] * 100)])) });
   FT.touch({ m: (FT.day().m || 0) + Math.max(1, Math.round(P.used / 6e4)) }); if (P.id) FT.finish(P.id);
-  P.over = 1; try { localStorage.removeItem(PKEY); } catch {} FT.ding(true); show(1);
+  put(name(P)); P.over = 1; FT.ding(true); show(1);
 };
 const over = () => {
   const box = $('#player'), t = Math.max(1, Math.round(P.used / 6e4)), nx = P.id ? FT.nextTask() : null, test = P.kind === 'test';
@@ -78,5 +89,5 @@ const over = () => {
   box.innerHTML = `<div id="pbody"><div class="done">${FT.beaver('happy')}<h2>${test ? (P.pc >= 80 ? 'Ready to move on' : P.pc >= 60 ? 'A good base' : 'Repeat before you go on') : P.pc === null || P.pc >= 85 ? 'Très bien !' : P.pc >= 60 ? 'Good work' : 'That was a hard one'}</h2><p class="sub">${E(P.title)}</p><div class="facts">${P.pc === null ? '' : `<div><b>${P.pc}%</b>right first time</div>`}<div><b>+${P.xp}</b>points</div><div><b>${t}</b>minute${t === 1 ? '' : 's'}</div></div>${test ? Object.entries(P.sk).map(([k, v]) => `<div class="meter" data-k="${k}"><span>${icon(k)}${SK[k]}</span><div class="bar"><i style="width:${v[0] / v[1] * 100}%"></i></div><b>${Math.round(v[0] / v[1] * 100)}%</b></div>`).join('') + `<p class="sub">${P.pc >= 80 ? 'Go on to the next lessons.' : 'Do the weakest skill again, then take a new checkpoint.'}</p>` : ''}${P.bad.length ? `<h3>Look at these again tomorrow</h3>${P.bad.slice(-3).map(b => `<div class="row1"><div><b lang="fr">${E(b[0])}</b>${b[1] ? `<span class="en">You answered: ${E(b[1])}</span>` : ''}</div>${/^\d+$/.test(b[0]) ? '' : `<button class="round sm" data-a="say" data-v="${E(b[0])}" aria-label="Play">${icon('sound')}</button>`}</div>`).join('')}` : ''}</div></div><div class="pfoot"><div class="fbtn">${nx ? `<button class="btn soft" data-a="leave">Stop here</button><button class="btn main" data-a="task" data-v="${E(nx.id)}">Next: ${E(nx.t)}</button>` : '<button class="btn main" data-a="leave">Finish</button>'}</div></div>`;
 };
 const leave = () => { FT.stop(); FT.hush(); if (P && !P.over) { clock(); FT.touch({ m: (FT.day().m || 0) + Math.round(P.used / 6e4) }); P.used = 0; keep(); } P = null; show(); FT.draw(1); };
-FT.add({ leave, start, resume, savedSession: saved, player: { get p() { return P; }, set p(v) { P = v; }, show, check, next, skip, leave, keep, quiet } });
+FT.add({ leave, start, resume, savedSession: saved, sessionName: name, player: { get p() { return P; }, set p(v) { P = v; }, show, check, next, skip, leave, keep, quiet } });
 }

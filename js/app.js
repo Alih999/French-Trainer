@@ -22,11 +22,15 @@ const toast = t => { const x = $('#toast'); x.textContent = t; x.hidden = false;
 const theme = () => { const t = setting('theme', 'auto'); if (t === 'auto') { if (theme.set) { theme.was ? root.dataset.theme = theme.was : delete root.dataset.theme; theme.set = 0; } } else { if (!theme.set) theme.was = root.dataset.theme; root.dataset.theme = t; theme.set = 1; } };
 
 /* ---------- starting work ---------- */
-const run = v => {
+// So that the phone's back button leaves the session, not the app.
+const trail = () => { if (!FT.inClaude) try { history.pushState({ v: U.v + (U.arg ? ':' + U.arg : '') }, ''); } catch {} };
+// A task that was left in the middle goes on from there, unless a fresh start is asked for.
+const run = (v, fresh) => {
   const [a, ...r] = v.split(':'), arg = r.join(':'), p = FT.plan().find(t => t.id === v), id = p ? v : '';
   if (a === 'track') { playTrack(arg, v); return go('listen'); }
   if (a === 'mode') { openMode(arg); return go('tutor'); }
-  const o = { id }; let ok = false;
+  const o = { id }, open = !$('#player').hidden; let ok = !fresh && FT.resume(v, id);
+  if (ok) { if (!open) trail(); return; }
   if (a === 'stop') { const i = arg.lastIndexOf('-'), l = FT.lesson(arg.slice(0, i)), s = FT.STEPS.find(x => x[0] === arg.slice(i + 1)); if (l && s) ok = FT.start('stop', arg, FT.BUILD[s[0]](l), { ...o, title: s[1] + ': ' + l.title, k: s[2] }); }
   if (a === 'words') ok = FT.start('words', '', FT.wordsFor(), { ...o, title: 'Word review', k: 'R' });
   if (a === 'num') { const n = +setting('nums', 1); ok = FT.start('num', n, FT.numbers(n), { ...o, title: 'Numbers by ear', k: 'L' }); }
@@ -34,7 +38,7 @@ const run = v => {
   if (a === 'sound') { const x = SOUNDS.find(s => s.id === arg); if (x) ok = FT.start('sound', arg, FT.sound(arg), { ...o, title: 'Sound: ' + x.sp, k: 'S' }); }
   if (a === 'fix') ok = FT.start('fix', '', FT.fixes(), { ...o, title: 'My mistakes', k: 'W' });
   if (a === 'test') ok = FT.start('test', '', FT.checkpoint(), { ...o, title: 'Checkpoint', k: 'R' });
-  if (ok && !FT.inClaude) try { history.pushState({ v: U.v + (U.arg ? ':' + U.arg : '') }, ''); } catch {}
+  if (ok && !open) trail();
   if (!ok) toast('Nothing to practise here yet.');
 };
 const tracks = fin => [{ id: 'sounds', title: 'The French sounds', sub: 'Sounds', src: 'bus/sounds.mp3' }, ...LESSONS.map((l, i) => ({ id: l.id, title: l.title, sub: 'Lesson ' + (i + 1), src: `bus/${l.id}.mp3` }))].map(x => ({ ...x, fin: 'track:' + x.id === fin ? fin : '' }));
@@ -102,7 +106,7 @@ const vo = b => ({ v: b.dataset.m === '2' ? 2 : 1 });
 const dlg = rate => { const e = ex(), L = e?.lines || FT.lesson(String(P()?.arg).replace(/-[a-z]+$/, ''))?.dlg; if (!L) return; FT.playList(L.map(l => [l[1], { v: MALE.has(l[0]) ? 2 : 1, rate }, 450]), i => { document.querySelectorAll('.line').forEach(x => x.classList.toggle('playing', +x.dataset.line === i)); if (i >= 0) $(`.line[data-line="${i}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); };
 const set = (k, v) => { put('set', k, { v }); theme(); draw(); };
 const A = {
-  go, task: run, resume: () => FT.resume() || draw(), place: v => { U.place = v; draw(); }, more: () => { FT.morePlan(); draw(1); },
+  go, task: v => run(v), again: v => run(v, 1), resume: v => run(v), place: v => { U.place = v; draw(); }, more: () => { FT.morePlan(); draw(1); },
   say: (v, b) => FT.say(v, vo(b)), slow: (v, b) => FT.say(v, { ...vo(b), rate: .72 }), rec1: (v, b) => FT.say(v, { ...vo(b), rec: 1 }), word: (v, b) => word(v, b), spell: v => FT.spell(v), popx: () => { $('#pop').hidden = true; },
   mean: async (v, b) => { b.disabled = true; const m = $('#pm'); m.textContent = 'Asking Claude'; try { const r = await FT.ai.json(`Give the English meaning of the French word "${v}" for a beginner, in at most 8 words. If it is a verb form, name the infinitive. Return JSON only: {"en":""}`); m.textContent = String(r?.en || '').slice(0, 120); } catch (e) { m.textContent = FT.oops(e); } },
   // in a session
