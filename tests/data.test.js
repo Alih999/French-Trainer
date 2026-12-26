@@ -75,6 +75,20 @@ test('finding a word from memory: small slips are nearly right', () => {
   assert.equal(FT.letters('un ami, une amie'), 'un   a _ _'); assert.equal(FT.letters('l’eau (f.)'), 'l ’ e _ _');
   for (const l of LESSONS) { const L = FT.BUILD.learn(l); for (const v of l.vocab) { const a = L.findIndex(e => e.t === 'word' && e.w === v), b = L.findIndex((e, i) => i > a && (e.t === 'type' && e.w === v || e.t === 'tiles' && e.en === v[1])); assert.ok(a >= 0 && b > a + 1, v[0] + ' is not recalled'); } }
 });
+test('verb forms from memory: recorded, mixed, and strict', () => {
+  const V = get('VERBS'); for (const [ru, need, f] of V) { for (const id of [ru, ...need]) assert.ok(get('BASICS').some(b => b.id === id), id); for (const x of f) { assert.ok(FT.hasClip(x[0]), x[0]); assert.equal(FT.judge(x, x[0], '', 1).ok, true, x[0]); assert.equal(FT.judge(x, f.find(y => y !== x)[0], '', 1).ok, false, x[0]); } }
+  assert.equal(new Set(V.flatMap(v => v[2].map(x => x[1]))).size, V.flatMap(v => v[2]).length, 'each English line has one answer');
+  const was = { ...FT.S.done }; for (const b of get('BASICS')) delete FT.S.done['base-' + b.id];
+  assert.equal(FT.verbsFor().length, 0); FT.put('done', 'base-say', { v: 1 }); assert.equal(FT.verbsFor(50).length, 0); FT.put('done', 'base-be', { v: 1 }); assert.equal(FT.verbsFor(50).length, 12); Object.assign(FT.S.done, was);
+});
+test('un and une, and words that are easy to mix up', () => {
+  assert.equal(FT.gender(['une voiture', 'a car']), 'une'); assert.equal(FT.gender(['le travail', 'work']), 'un'); assert.equal(FT.gender(['l’université (f.)', 'university']), 'une'); assert.equal(FT.gender(['un ami, une amie', 'a friend']), ''); assert.equal(FT.gender(['merci', 'thank you']), '');
+  assert.match(FT.judge(['une voiture', 'a car'], 'un voiture').note, /“une” word/); assert.match(FT.judge(['bonjour', 'hello'], 'bonsoir').mix, /good evening/i);
+});
+test('today’s words: the last look and the count of new words', () => {
+  const l = LESSONS[4], before = FT.newToday(); FT.review(FT.wkey(l.vocab[0]), 3); assert.equal(FT.newToday(), before + 1); assert.ok(FT.todayWords().some(c => c.w === l.vocab[0]));
+  FT.review('snd:y', 3); FT.review('r_be', 3); assert.equal(FT.newToday(), before + 1); assert.ok(FT.lastLook().length <= 6);
+});
 test('speaking answers: a first word, and a repeated question is noticed', () => {
   const ask = LESSONS.slice(0, 8).flatMap(l => FT.BUILD.speak(l).filter(e => e.t === 'open')), q = ask.find(e => e.q === 'Vous êtes ingénieur ?');
   assert.equal(FT.starter(q), 'Oui, je suis …'); assert.equal(FT.starter(ask[0]), 'Bonjour ! Je suis …');

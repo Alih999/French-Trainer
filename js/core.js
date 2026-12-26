@@ -118,10 +118,13 @@ const slice = (a, n, of) => a.slice(Math.round((n - 1) * a.length / of), Math.ro
 const baseDone = b => !!S.done['base-' + b.id]?.v;
 const baseFor = l => { const i = LESSONS.findIndex(x => x.id === l?.id) + 1; return BASICS.find(b => !baseDone(b) && (!i || b.before <= i)); };
 const nextBase = () => baseFor(lessons().find(l => !done(l, 'learn')));
-const newToday = () => Object.keys(S.cards).filter(k => !k.startsWith('r_') && S.cards[k].r === 1 && S.cards[k].last === dayNo()).length;
+// Saved cards are words, rules (r_be) or sounds (snd:y).
+const wordKeys = () => Object.keys(S.cards).filter(k => !/^(r_|snd:)/.test(k));
+const newToday = () => wordKeys().filter(k => S.cards[k].r === 1 && S.cards[k].last === dayNo()).length;
 // New words a day: a light start, then more, and none while many old words are waiting. At this pace a year brings about 3,000 words.
-const newLimit = () => { const n = Object.keys(S.cards).filter(k => !k.startsWith('r_')).length; return due().length > 25 ? 0 : n < 70 ? 5 : n < 400 ? 8 : 10; };
+const newLimit = () => { const n = wordKeys().length; return due().length > 25 ? 0 : n < 70 ? 5 : n < 400 ? 8 : 10; };
 const rulesDue = () => BASICS.filter(b => baseDone(b) && (card('r_' + b.id)?.due ?? 0) <= dayNo());
+const soundsDue = () => SOUNDS.filter(x => S.done['snd-' + x.id]?.v && (card('snd:' + x.id)?.due ?? 0) <= dayNo());
 const wkey = w => w[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_');
 const vocabAll = () => [...lessons().flatMap(l => l.vocab), ...Object.values(EDW).flat()];
 // The deck: words of lessons whose Learn stop is finished or half done, plus textbook words the learner added.
@@ -130,6 +133,8 @@ const deck = () => {
   return [...a, ...b].map(w => ({ k: wkey(w), w })).filter(c => !seen.has(c.k) && seen.add(c.k));
 };
 const due = () => deck().filter(c => (card(c.k)?.due ?? 0) <= dayNo());
+// The words of today: new ones first, then the ones that were hard.
+const todayWords = () => deck().filter(c => { const x = S.cards[c.k]; return x?.last === dayNo() && (x.r === 1 || x.s < 2); }).sort((a, b) => S.cards[a.k].r - S.cards[b.k].r || S.cards[a.k].s - S.cards[b.k].s);
 const soundsDone = () => SOUNDS.filter(x => S.done['snd-' + x.id]?.v).length;
 
 /* ---------- honest measures ---------- */
@@ -139,6 +144,6 @@ const mastery = k => LESSONS.reduce((a, l) => { const x = S.done[l.id + '-' + ST
 const addErr = (wrong, right, rule) => { if (wrong && right && bare(wrong) !== bare(right)) put('err', bare(right).replace(/[^a-z0-9]+/g, '_').slice(0, 60) || 'x', { wrong: String(wrong).slice(0, 300), right: String(right).slice(0, 300), rule: String(rule || '').slice(0, 300) }); };
 const errors = () => Object.entries(S.err).filter(([, e]) => !e.ok).map(([id, e]) => ({ id, ...e })).sort((a, b) => b.t - a.t);
 
-FT.add({ E, dayNo, shuffle, key, plain, bare, GROUPS, merge, blank, put, save, setting, day, touch, total, goal, xp, week, streak, weekMin, weekDays, weekNo, weekGoal, grade, recall, card, review, strength, STEPS, SK, validLesson, lessons, lesson, done, full, current, parts, part, slice, baseDone, baseFor, nextBase, newToday, newLimit, rulesDue, wkey, vocabAll, deck, due, soundsDone, mastery, addErr, errors,
+FT.add({ E, dayNo, shuffle, key, plain, bare, GROUPS, merge, blank, put, save, setting, day, touch, total, goal, xp, week, streak, weekMin, weekDays, weekNo, weekGoal, grade, recall, card, review, strength, STEPS, SK, validLesson, lessons, lesson, done, full, current, parts, part, slice, baseDone, baseFor, nextBase, wordKeys, newToday, todayWords, newLimit, rulesDue, soundsDue, wkey, vocabAll, deck, due, soundsDone, mastery, addErr, errors,
   get S() { return S; }, get saveOK() { return saveOK; }, onSave: f => listeners.push(f), flush: () => listeners.forEach(f => f(S)) });
 }
