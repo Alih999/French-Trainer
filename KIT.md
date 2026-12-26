@@ -7,10 +7,11 @@ For Claude, or anyone who edits the app.
 1. Add an object to `js/data/lessons-2.js` in the same shape, with a new id. Keep existing ids: saved progress uses them. The third part of a vocabulary item is an emoji, which picks its picture.
 2. New male speaker in a dialogue? Add the name to `js/data/speakers.js`.
 3. Pictures: `npm i openmoji svgo` in some folder, then `NODE_PATH=<folder>/node_modules node tools/build-pics.js`.
-4. Pronunciation to read: run `python tools/word-sounds.py` (needs `phonemizer` and `espeakng-loader`), then check the new words by eye. It writes `js/data/say.js`; `js/read.js` makes the English-style spelling from it. Put corrections in `FIX`.
-5. Recordings: see below. Without them the app uses Claude's voice online, or the phone's French voice.
-6. Run `node --test tests/data.test.js`. It says what is missing.
-7. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
+4. Trick and example: add a line per word to `js/data/tricks.js`, record the sentences (see below), then run `tools/add-audio.py`.
+5. Pronunciation to read: run `python tools/word-sounds.py` (needs `phonemizer` and `espeakng-loader`), then check the new words by eye. It writes `js/data/say.js`; `js/read.js` makes the English-style spelling from it. Put corrections in `FIX`.
+6. Recordings: see below. Without them the app uses Claude's voice online, or the phone's French voice.
+7. Run `node --test tests/data.test.js`. It says what is missing.
+8. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
 
 ## Recordings
 
@@ -18,6 +19,7 @@ For Claude, or anyone who edits the app.
 
 - **Sentences, woman**: Kokoro v1.0, voice `ff_siwis`, through the Python package `kokoro-onnx`, language `fr-fr`, speed 0.88. Kokoro inside sherpa-onnx reads French as English: do not use it.
 - **Single words and numbers**: Piper `fr_FR-siwis-medium` (the same speaker), speed 0.7 to 0.9. Kokoro adds small noises to single words.
+- **Very short sentences** (the word cards): Piper siwis again, speed 0.82. Kokoro blurs the first word. Whisper heard more of the Piper takes right, so make both and keep the better one.
 - **Men**: Piper `fr_FR-tom-medium`, speed 0.88. Piper French needs `sherpa-onnx==1.13.8`; version 2 cannot read French text.
 - **English in the audio lessons**: Kokoro `af_heart`, speed 0.95.
 

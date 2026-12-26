@@ -4,7 +4,7 @@ const at = p => path.join(__dirname, '..', p), store = {};
 const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : el(), set: () => true, apply: () => el() });
 const ctx = vm.createContext({ console, setTimeout: () => 0, clearTimeout() {}, navigator: {}, document: { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, Audio: function () { return el(); }, indexedDB: { open: () => ({}) }, matchMedia: () => ({}), URL, Blob, TextEncoder });
 ctx.window = ctx;
-for (const f of ['data/lessons-1', 'data/lessons-2', 'data/speakers', 'data/sounds', 'data/edito', 'data/ipa', 'data/say', 'data/pics', 'data/voice-index', 'core', 'read', 'art', 'audio', 'speech', 'ai', 'exercises']) vm.runInContext(fs.readFileSync(at('js/' + f + '.js'), 'utf8'), ctx, { filename: f });
+for (const f of ['data/lessons-1', 'data/lessons-2', 'data/speakers', 'data/sounds', 'data/edito', 'data/ipa', 'data/say', 'data/tricks', 'data/pics', 'data/voice-index', 'core', 'read', 'art', 'audio', 'speech', 'ai', 'exercises']) vm.runInContext(fs.readFileSync(at('js/' + f + '.js'), 'utf8'), ctx, { filename: f });
 const get = s => vm.runInContext(s, ctx), FT = get('FT'), LESSONS = get('LESSONS'), MALE = get('MALE');
 
 test('24 complete lessons', () => {
@@ -25,7 +25,7 @@ test('every stop builds, and its own right answer is accepted', () => {
 });
 test('every sentence, word and number has a recording that exists', () => {
   const miss = [], need = (t, v) => { if (!FT.hasClip(t, v)) miss.push(t); };
-  for (const l of LESSONS) { l.dlg.forEach(d => need(d[1], MALE.has(d[0]) ? 2 : 1)); [...l.gram.ex, ...l.speak.say, ...l.speak.ask, ...l.vocab].forEach(x => need(x[0])); need(l.read.fr); need(l.write.model); for (const d of l.drill) need(FT.X.gap.check({ q: d[0], a: d[1] }, { val: '' }).full); }
+  for (const l of LESSONS) { l.dlg.forEach(d => need(d[1], MALE.has(d[0]) ? 2 : 1)); [...l.gram.ex, ...l.speak.say, ...l.speak.ask, ...l.vocab].forEach(x => need(x[0])); l.vocab.forEach(x => need(get('TRICKS')[x[0]][1])); need(l.read.fr); need(l.write.model); for (const d of l.drill) need(FT.X.gap.check({ q: d[0], a: d[1] }, { val: '' }).full); }
   for (const x of get('SOUNDS')) x.w.forEach(w => { need(w[0]); need(w[0], 2); }); for (const p of get('PAIRS')) p.p.flat().forEach(w => { need(w); need(w, 2); });
   assert.deepEqual(miss, []);
   const VOX = get('VOX'); for (const p in VOX) assert.equal(fs.statSync(at('voice/' + p + '.mp3')).size, VOX[p].reduce((a, x) => a + x[1], 0), p); for (let i = 0; i <= 100; i++) assert.ok(VOX.num.some(x => x[0] === 'n|' + i), String(i));
@@ -37,6 +37,11 @@ test('every word can be read aloud from its spelling', () => {
   assert.deepEqual(words.filter(w => !FT.pronText(w)), []);
   for (const w of [...Object.values(get('SAY')), ...Object.values(get('IPA'))]) assert.match(FT.spellIpa(w), /^[a-zü ⁿ-]+$/, w);
   for (const [w, s] of [['bonsoir', 'boⁿ-swar'], ['un ami, une amie', 'uhⁿ nah-mee, ün ah-mee'], ['les yeux (m.)', 'lay zyuh'], ['français, française', 'frahⁿ-seh, frahⁿ-sez'], ['le travail', 'luh trah-vie']]) assert.equal(FT.pronText(w), s);
+});
+test('every word has a short trick and a simple sentence', () => {
+  const T = get('TRICKS'), words = [...LESSONS.flatMap(l => l.vocab), ...Object.values(get('EDW')).flat()].map(v => v[0]);
+  assert.deepEqual(words.filter(w => !T[w]), []); assert.deepEqual(Object.keys(T).filter(w => !words.includes(w)), []);
+  for (const w in T) { assert.equal(T[w].length, 3, w); assert.ok(T[w][0].length <= 95, w); assert.ok(T[w][1].split(' ').length <= 8, T[w][1]); assert.ok(FT.hasClip(T[w][1]), T[w][1]); }
 });
 test('two copies of progress keep the points of both', () => {
   const a = { ...FT.blank(), days: { 5: { x: { L: 10, R: 4 }, t: 1 } }, done: { 'd1-learn': { v: 1, p: 90, t: 9 } } };

@@ -9,7 +9,7 @@ const quiet = () => FT.setting('auto', 1) === 0;
 const start = (kind, arg, list, o = {}) => {
   if (!list.length) return false;
   FT.stop(); FT.track.pause(); P = { kind, arg, list, i: 0, st: {}, res: null, sk: {}, bad: [], words: {}, xp: 0, n: 0, t0: Date.now(), t1: Date.now(), used: 0, title: '', k: 'R', ...o };
-  if (kind === 'stop') FT.warm(arg.split('-')[0]); keep(); show(1); return true;
+  if (kind === 'stop') { const l = arg.split('-')[0]; FT.warm(l); if (arg.endsWith('-learn')) FT.warm('x1-' + l); } keep(); show(1); return true;
 };
 const resume = () => { P = saved(); if (!P) return false; P.t1 = Date.now(); FT.stop(); show(1); return true; };
 const clock = () => { const n = Date.now(); P.used += Math.min(90e3, n - P.t1); P.t1 = n; };

@@ -87,7 +87,7 @@ const saveAudio = async list => {
   } catch { offText('This browser cannot save the audio.'); }
   O.busy = 0;
 };
-const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', ...near].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
+const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
 
 /* ---------- the word card: tap any French word ---------- */
 const word = (w, x) => {
