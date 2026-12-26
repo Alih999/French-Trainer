@@ -92,7 +92,7 @@ const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.cu
 /* ---------- the word card: tap any French word ---------- */
 const word = (w, x) => {
   const p = $('#pop'), v = FT.vocabAll().find(q => FT.key(FT.plain(q[0])).split(/,\s*|\s+/).filter(s => !/^(un|une|le|la|les|des|du|de)$/.test(s)).join(' ') === w || FT.key(q[0]) === w), ipa = window.IPA?.[w];
-  FT.say(w); p.hidden = false; p.innerHTML = `<div><b lang="fr">${E(w)}</b>${ipa ? `<span>[${E(ipa)}]</span>` : ''}<p id="pm">${v ? E(v[1]) : ''}</p></div><button class="round sm" data-a="say" data-v="${E(w)}" aria-label="Play">${icon('sound')}</button><button class="pill" data-a="spell" data-v="${E(w)}">Spell</button>${!v && FT.ai ? `<button class="pill" data-a="mean" data-v="${E(w)}">Meaning</button>` : ''}<button class="round sm ghost" data-a="popx" aria-label="Close">${icon('x')}</button>`;
+  FT.say(w); p.hidden = false; p.innerHTML = `<div><b lang="fr">${E(w)}</b>${ipa ? `<span class="spelt">${E(FT.spellIpa(ipa))}</span> <span class="ipa">/${E(ipa)}/</span>` : ''}<p id="pm">${v ? E(v[1]) : ''}</p></div><button class="round sm" data-a="say" data-v="${E(w)}" aria-label="Play">${icon('sound')}</button><button class="pill" data-a="spell" data-v="${E(w)}">Spell</button>${!v && FT.ai ? `<button class="pill" data-a="mean" data-v="${E(w)}">Meaning</button>` : ''}<button class="round sm ghost" data-a="popx" aria-label="Close">${icon('x')}</button>`;
   document.querySelectorAll('.w.on').forEach(q => q.classList.remove('on')); x?.classList.add('on');
 };
 
