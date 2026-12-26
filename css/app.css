@@ -3,6 +3,7 @@
 @font-face { font-family: Lexend; src: url(../fonts/lexend-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
 @font-face { font-family: Figtree; src: url(../fonts/figtree-latin-ext-wght-normal.woff2) format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+0100-02AF, U+1E00-1EFF, U+2020, U+20A0-20AB; }
 @font-face { font-family: Figtree; src: url(../fonts/figtree-latin-wght-normal.woff2) format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: Phon; src: url(../fonts/noto-ipa.woff2) format("woff2"); font-display: swap; }
 
 :root {
   color-scheme: light;
@@ -204,3 +205,6 @@ section.lvl { display: flex; justify-content: space-between; align-items: center
 }
 @media (min-width: 1650px) { .hero { max-width: 1360px; margin: auto; border-radius: 0 0 28px 28px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* Pronunciation to read */
+.pron { font-size: 1.05rem; line-height: 1.4; color: var(--soft); } .pron b { text-wrap: balance; font: 650 1.25rem/1.3 var(--h); color: var(--ink); margin-right: 4px; } .pron i { font-style: normal; white-space: nowrap; } .ipa { display: inline-block; font-family: Phon, sans-serif; font-size: 1rem; }
+.ptip { text-align: center; } .ptip span { display: block; } .ptip b { color: var(--ink); } #pop .spelt { font-weight: 650; } .row1 .spelt { display: block; font-size: .95rem; line-height: 1.35; font-weight: 600; }

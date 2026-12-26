@@ -41,4 +41,4 @@ Never add the textbook, its audio, or personal data here: this repository is pub
 
 ## Credits
 
-Pictures: OpenMoji, CC BY-SA 4.0. Recorded French: Kokoro (Apache 2.0) and Piper voices, based on the SIWIS French Speech Synthesis Database, University of Edinburgh, CC BY 4.0, and the Piper "tom" voice. Phonetics: eSpeak NG. Fonts: Lexend and Figtree, SIL Open Font License.
+Pictures: OpenMoji, CC BY-SA 4.0. Recorded French: Kokoro (Apache 2.0) and Piper voices, based on the SIWIS French Speech Synthesis Database, University of Edinburgh, CC BY 4.0, and the Piper "tom" voice. Phonetics: eSpeak NG. Fonts: Lexend, Figtree and Noto Sans, SIL Open Font License.

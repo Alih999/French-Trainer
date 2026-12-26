@@ -4,7 +4,7 @@ const at = p => path.join(__dirname, '..', p), store = {};
 const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : el(), set: () => true, apply: () => el() });
 const ctx = vm.createContext({ console, setTimeout: () => 0, clearTimeout() {}, navigator: {}, document: { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, Audio: function () { return el(); }, indexedDB: { open: () => ({}) }, matchMedia: () => ({}), URL, Blob, TextEncoder });
 ctx.window = ctx;
-for (const f of ['data/lessons-1', 'data/lessons-2', 'data/speakers', 'data/sounds', 'data/edito', 'data/ipa', 'data/pics', 'data/voice-index', 'core', 'art', 'audio', 'speech', 'ai', 'exercises']) vm.runInContext(fs.readFileSync(at('js/' + f + '.js'), 'utf8'), ctx, { filename: f });
+for (const f of ['data/lessons-1', 'data/lessons-2', 'data/speakers', 'data/sounds', 'data/edito', 'data/ipa', 'data/say', 'data/pics', 'data/voice-index', 'core', 'read', 'art', 'audio', 'speech', 'ai', 'exercises']) vm.runInContext(fs.readFileSync(at('js/' + f + '.js'), 'utf8'), ctx, { filename: f });
 const get = s => vm.runInContext(s, ctx), FT = get('FT'), LESSONS = get('LESSONS'), MALE = get('MALE');
 
 test('24 complete lessons', () => {
@@ -32,6 +32,12 @@ test('every sentence, word and number has a recording that exists', () => {
   for (const l of LESSONS) assert.ok(fs.statSync(at(`bus/${l.id}.mp3`)).size > 3e5, l.id);
 });
 test('every lesson word has a picture', () => { const PIC = get('PIC'); assert.deepEqual(LESSONS.flatMap(l => l.vocab).filter(v => !PIC[v[0]]).map(v => v[0]), []); });
+test('every word can be read aloud from its spelling', () => {
+  const words = [...LESSONS.flatMap(l => l.vocab), ...Object.values(get('EDW')).flat()].map(v => v[0]);
+  assert.deepEqual(words.filter(w => !FT.pronText(w)), []);
+  for (const w of [...Object.values(get('SAY')), ...Object.values(get('IPA'))]) assert.match(FT.spellIpa(w), /^[a-zü ⁿ-]+$/, w);
+  for (const [w, s] of [['bonsoir', 'boⁿ-swar'], ['un ami, une amie', 'uhⁿ nah-mee, ün ah-mee'], ['les yeux (m.)', 'lay zyuh'], ['français, française', 'frahⁿ-seh, frahⁿ-sez'], ['le travail', 'luh trah-vie']]) assert.equal(FT.pronText(w), s);
+});
 test('two copies of progress keep the points of both', () => {
   const a = { ...FT.blank(), days: { 5: { x: { L: 10, R: 4 }, t: 1 } }, done: { 'd1-learn': { v: 1, p: 90, t: 9 } } };
   const m = FT.merge(a, { days: { 5: { x: { L: 3, S: 8 }, t: 2 } }, done: { 'd1-learn': { v: 1, p: 20, t: 3 }, 'd1-read': { v: 1, p: '<img>', t: 3 } } });

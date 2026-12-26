@@ -7,9 +7,10 @@ For Claude, or anyone who edits the app.
 1. Add an object to `js/data/lessons-2.js` in the same shape, with a new id. Keep existing ids: saved progress uses them. The third part of a vocabulary item is an emoji, which picks its picture.
 2. New male speaker in a dialogue? Add the name to `js/data/speakers.js`.
 3. Pictures: `npm i openmoji svgo` in some folder, then `NODE_PATH=<folder>/node_modules node tools/build-pics.js`.
-4. Recordings: see below. Without them the app uses Claude's voice online, or the phone's French voice.
-5. Run `node --test tests/data.test.js`. It says what is missing.
-6. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
+4. Pronunciation to read: run `python tools/word-sounds.py` (needs `phonemizer` and `espeakng-loader`), then check the new words by eye. It writes `js/data/say.js`; `js/read.js` makes the English-style spelling from it. Put corrections in `FIX`.
+5. Recordings: see below. Without them the app uses Claude's voice online, or the phone's French voice.
+6. Run `node --test tests/data.test.js`. It says what is missing.
+7. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
 
 ## Recordings
 
