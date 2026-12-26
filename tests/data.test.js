@@ -16,7 +16,7 @@ test('every stop builds, and its own right answer is accepted', () => {
   let n = 0;
   for (const l of LESSONS) for (const s in FT.BUILD) for (let r = 0; r < 3; r++) for (const ex of FT.BUILD[s](l)) {
     const X = FT.X[ex.t]; assert.ok(X, ex.t); assert.ok(X.html(ex, {}).length > 20); if (!X.check) continue; n++;
-    const st = ex.t === 'pick' || ex.o ? { pick: ex.a >= 0 ? ex.a : ex.oi } : ex.t === 'tiles' ? (() => { const left = ex.bank.map((b, i) => [b, i]); return { used: FT.wordsOf(ex.fr).map(w => { const i = left.findIndex(x => x[0] === w); assert.ok(i >= 0, ex.fr + ' lacks ' + w); return left.splice(i, 1)[0][1]; }) }; })() : ex.t === 'gap' ? { val: ex.a.split('|')[0] } : ex.t === 'dict' ? { val: ex.fr } : ex.t === 'say' ? { heard: ex.fr } : { ok: [] };
+    const st = ex.t === 'pick' || ex.o ? { pick: ex.a >= 0 ? ex.a : ex.oi } : ex.t === 'tiles' ? (() => { const left = ex.bank.map((b, i) => [b, i]); return { used: FT.wordsOf(ex.fr).map(w => { const i = left.findIndex(x => x[0] === w); assert.ok(i >= 0, ex.fr + ' lacks ' + w); return left.splice(i, 1)[0][1]; }) }; })() : ex.t === 'gap' ? { val: ex.a.split('|')[0] } : ex.t === 'dict' ? { val: ex.fr } : ex.t === 'type' ? { val: FT.plain(ex.w[0]) } : ex.t === 'say' ? { heard: ex.fr } : { ok: [] };
     const res = X.check(ex, st); assert.ok(res.ok, `${l.id} ${s} ${ex.t} ${ex.fr || ex.q || ex.h}`);
     if (ex.o && ex.t === 'pick') assert.equal(new Set(ex.o).size, ex.o.length, 'two equal options: ' + ex.o.join(' / '));
     if (ex.t === 'gap') assert.doesNotMatch(res.full, /_|  | [.,]|[’'] /, res.full);
@@ -42,6 +42,12 @@ test('every word has a short trick and a simple sentence', () => {
   const T = get('TRICKS'), words = [...LESSONS.flatMap(l => l.vocab), ...Object.values(get('EDW')).flat()].map(v => v[0]);
   assert.deepEqual(words.filter(w => !T[w]), []); assert.deepEqual(Object.keys(T).filter(w => !words.includes(w)), []);
   for (const w in T) { assert.equal(T[w].length, 3, w); assert.ok(T[w][0].length <= 95, w); assert.ok(T[w][1].split(' ').length <= 8, T[w][1]); assert.ok(FT.hasClip(T[w][1]), T[w][1]); }
+});
+test('finding a word from memory: small slips are nearly right', () => {
+  const w = s => LESSONS.flatMap(l => l.vocab).find(v => v[0].startsWith(s)), j = (s, t, h) => { const r = FT.judge(w(s), t, h); return !r.ok ? 'no' : r.near ? 'nearly' : 'yes'; };
+  for (const [s, t, a] of [['enchanté', 'Enchanté', 'yes'], ['enchanté', 'enchante', 'nearly'], ['un ami', 'une amie', 'yes'], ['un ami', 'ami', 'nearly'], ['l’eau', "l'eau", 'yes'], ['bonsoir', 'bonsoire', 'nearly'], ['bonsoir', 'bonjour', 'no'], ['un emploi', 'un poste', 'nearly'], ['la mer', 'la mère', 'no'], ['oui', 'non', 'no'], ['oui', '', 'no']]) assert.equal(j(s, t), a, s + ' / ' + t);
+  assert.equal(FT.letters('un ami, une amie'), 'un   a _ _'); assert.equal(FT.letters('l’eau (f.)'), 'l ’ e _ _');
+  for (const l of LESSONS) { const L = FT.BUILD.learn(l); for (const v of l.vocab) { const a = L.findIndex(e => e.t === 'word' && e.w === v), b = L.findIndex((e, i) => i > a && (e.t === 'type' && e.w === v || e.t === 'tiles' && e.en === v[1])); assert.ok(a >= 0 && b > a + 1, v[0] + ' is not recalled'); } }
 });
 test('two copies of progress keep the points of both', () => {
   const a = { ...FT.blank(), days: { 5: { x: { L: 10, R: 4 }, t: 1 } }, done: { 'd1-learn': { v: 1, p: 90, t: 9 } } };

@@ -32,7 +32,7 @@ const show = top => {
   const y = $('#pbody')?.scrollTop || 0;
   box.innerHTML = `<div class="ptop"><button class="round ghost" data-a="quit" aria-label="Leave this session">${icon('x')}</button><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.list.length}" aria-valuenow="${P.i}" aria-label="Progress"><i style="width:${(P.i + (r ? 1 : 0)) / P.list.length * 100}%"></i></div><span class="chip">${icon(k)}${SK[k]}</span></div>
 <div id="pbody">${P.back ? `<p class="back"><span>You are back where you stopped.</span><button class="link" data-a="again" data-v="${E(name(P))}">Start again</button></p>` : ''}<div class="ex ex-${ex.t}">${ex.again ? '<p class="again">Once more</p>' : ''}${x.html(ex, P.st, r)}</div></div>
-<div class="pfoot ${r && !r.quiet ? (r.ok ? 'yes' : 'no') : ''}" ${r ? 'role="status"' : ''}>${r && !r.quiet ? feedback(ex, r) : ''}<div class="fbtn">${!r && (x.skip || ex.t === 'say') ? `<button class="btn soft" data-a="skip">${ex.t === 'say' ? (FT.canHear ? 'Can’t speak now' : 'I said it') : 'Skip'}</button>` : ''}${ex.t === 'say' && !r ? '' : `<button class="btn main" data-a="next" id="go" ${ready ? '' : 'disabled'}>${r ? 'Continue' : x.free ? x.go : 'Check'}</button>`}${r && !r.ok && ex.t === 'say' ? '<button class="btn soft" data-a="retry">Try again</button>' : ''}</div></div>`;
+<div class="pfoot ${r && !r.quiet ? (r.ok ? 'yes' : 'no') : ''}" ${r ? 'role="status"' : ''}>${r && !r.quiet ? feedback(ex, r) : ''}<div class="fbtn">${!r && (x.skip || ex.t === 'say') ? `<button class="btn soft" data-a="skip">${ex.t === 'say' ? (FT.canHear ? 'Can’t speak now' : 'I said it') : 'Skip'}</button>` : ''}${!r && x.give ? `<button class="btn soft" data-a="give">${x.give}</button>` : ''}${ex.t === 'say' && !r ? '' : `<button class="btn main" data-a="next" id="go" ${ready ? '' : 'disabled'}>${r ? 'Continue' : x.free ? x.go : 'Check'}</button>`}${r && !r.ok && ex.t === 'say' ? '<button class="btn soft" data-a="retry">Try again</button>' : ''}</div></div>`;
   const b = $('#pbody'); b.scrollTop = top ? 0 : y;
   if (top) { x.after?.(ex); const a = x.auto?.(ex); if (a && !quiet()) setTimeout(() => P && P.list[P.i] === ex && !P.res && FT.say(a[0], { v: a[1] }), 260); if (ex.t === 'num' && !quiet()) setTimeout(() => P && P.list[P.i] === ex && FT.sayNumber(ex.n), 260); if (/^(gap|type|dict|num)$/.test(ex.t) && !ex.o && matchMedia('(pointer:fine)').matches) $('#ans')?.focus(); }
   if (ex.t === 'sound' && !top) { const s = SOUNDS.find(q => q.id === ex.id); if (s.m) FT.mouth(s.m); }
@@ -43,7 +43,7 @@ const heard = t => `<span class="again1"><b lang="fr">${FT.fr(t)}</b><button cla
 const feedback = (ex, r) => {
   if (r.spoken) return `<p class="fh">${r.pc >= 90 ? 'Very clear' : r.ok ? 'Clear enough' : 'Not clear yet'}</p><p>${r.ok ? (r.pc < 100 ? 'Words in red were not understood.' : 'Every word was understood.') : 'Listen to the red words slowly, then try again.'}</p>`;
   const french = ex.t === 'num' ? '' : ex.t === 'type' ? ex.w[0] : ex.t === 'pick' ? ex.full || '' : r.full || r.answer, other = ex.t === 'num' ? r.answer : ex.t === 'pick' && !(ex.of && ex.full) ? r.answer : '';
-  if (r.ok) return `<p class="fh">${GOOD[P.i % GOOD.length]}</p>${r.near ? '<p>Watch the accents.</p>' : ''}${french ? heard(french) : ''}`;
+  if (r.ok) return `<p class="fh">${GOOD[P.i % GOOD.length]}</p>${r.near ? `<p>${r.note || 'Watch the accents.'}</p>` : ''}${french ? heard(french) : ''}`;
   return `<p class="fh">Not quite</p>${french ? heard(french) : ''}${other || (r.en && !ex.err) ? `<p>${E(other || r.en)}</p>` : ''}${ex.t === 'word' || !ex.wk ? '' : FT.hintBox(ex.w)}`;
 };
 const check = () => {
@@ -53,12 +53,12 @@ const check = () => {
   if (ex.t === 'pairs') { gain(k, 3); return next(); }
   FT.ding(r.ok);
   if (first) { const a = P.sk[k] ||= [0, 0]; a[1] += 1; a[0] += r.spoken ? r.pc / 100 : r.ok ? 1 : 0; P.n++; }
-  const wk = ex.wk || (typeof ex.w === 'string' ? ex.w : null); if (wk) P.words[wk] = P.words[wk] === 0 || !r.ok ? 0 : r.near ? 2 : P.words[wk] === 2 ? 2 : 1;
+  const wk = ex.wk || (typeof ex.w === 'string' ? ex.w : null); if (wk) P.words[wk] = P.words[wk] === 0 || !r.ok ? 0 : r.near || r.help ? 2 : P.words[wk] === 2 ? 2 : 1;
   if (r.ok) { gain(k, first ? 2 : 1); if (ex.err && FT.S.err[ex.err]) FT.put('err', ex.err, { ...FT.S.err[ex.err], ok: 1 }); }
   else {
     const line = r.full || r.answer; P.bad = [...P.bad.filter(b => b[0] !== line), [line, r.got || '', ex.t]].slice(-8);
     if (ex.t === 'gap' && !ex.err) FT.addErr(r.wrongFull, r.full, 'Missing word'); if (ex.t === 'dict') FT.addErr(r.got, r.answer, 'Dictation'); if (ex.t === 'tiles' && !ex.err && !ex.say) FT.addErr(r.got, r.answer, 'Word order or choice');
-    if (P.kind !== 'test' && first && ex.t !== 'say') P.list.push({ ...ex, again: 1 });
+    if (P.kind !== 'test' && first && ex.t !== 'say') P.list.splice(ex.t === 'type' ? P.i + 5 : P.list.length, 0, { ...ex, again: 1 }); // a forgotten word comes back after a few cards
   }
   if (ex.t === 'ear') FT.put('ear', ex.g, { h: (String(FT.S.ear[ex.g]?.h || '') + (r.ok ? 1 : 0)).slice(-20) });
   if (r.spoken) FT.put('pron', FT.key(ex.fr).slice(0, 60), { s: r.pc });

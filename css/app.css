@@ -212,3 +212,4 @@ section.lvl { display: flex; justify-content: space-between; align-items: center
 .back { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--soft); font-size: .95rem; }
 .opt small { display: block; font-size: .95rem; font-weight: 500; opacity: .85; } .opt > .i { margin-left: auto; width: 22px; height: 22px; flex: none; }
 .again1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 1.1rem; } .again1 b { min-width: 0; } .pfoot .again1 { margin-bottom: 10px; } .pfoot .round.sm { background: #0002; color: inherit; }
+.letters { font: 650 1.35rem var(--h); letter-spacing: .04em; white-space: pre-wrap; text-align: center; }

@@ -8,7 +8,7 @@ const unit = () => EDITO.find(x => x.n === +FT.setting('unit', 0)) || EDITO[0];
 const name = s => STEPS.find(x => x[0] === s);
 
 /* ---------- the plan: three things that fit where you are ---------- */
-const stopTask = (l, s, min) => ({ id: 'stop:' + l.id + '-' + s, t: name(s)[1] + ': ' + l.title, d: s === 'learn' ? l.gram.t : name(s)[3], k: name(s)[2], m: min || { learn: 8, listen: 6, read: 5, write: 8, speak: 7 }[s] });
+const stopTask = (l, s, min) => ({ id: 'stop:' + l.id + '-' + s, t: name(s)[1] + ': ' + l.title, d: s === 'learn' ? l.gram.t : name(s)[3], k: name(s)[2], m: min || { learn: 10, listen: 6, read: 5, write: 8, speak: 7 }[s] });
 const nextStop = (order, skip = []) => { for (const l of FT.lessons()) { if (!FT.done(l, 'learn') && !order.includes('learn')) return null; for (const s of order) if (!FT.done(l, s) && !skip.includes('stop:' + l.id + '-' + s)) return stopTask(l, s); } return null; };
 const make = w => {
   const l = FT.current(), out = [], add = t => t && out.length < 3 && !out.some(x => x.id === t.id) && out.push(t);
