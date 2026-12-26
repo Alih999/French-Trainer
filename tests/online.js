@@ -29,6 +29,19 @@ const { chromium } = require('playwright'), assert = require('assert'), url = pr
   await q.fill('#code', 'rubbish'); await q.click('[data-a=paste]'); await q.waitForTimeout(100); assert.ok((await q.textContent('#cm')).includes('not complete'));
   // resume after a reload
   await q.evaluate(() => { FT.start('stop', 'd3-learn', FT.BUILD.learn(LESSONS[2]), { title: 'Learn: age', k: 'R' }); FT.player.next(); FT.player.next(); }); await q.reload(); await q.waitForTimeout(200); await q.click('[data-a=resume]'); assert.equal(await q.evaluate(() => FT.player.p.i), 2);
-  await q.goBack().catch(() => {}); 
+  // Start goes on from the same place, even after another session; Start again begins at the first card
+  const P = (f, a) => q.evaluate(f, a), start = '.plan [data-a=task].start';
+  await q.click('[data-a=quit]'); await P(() => { localStorage.removeItem('frtrainer-session'); FT.U.v = 'today'; FT.draw(1); });
+  const text = () => q.textContent(start); assert.equal(await text(), 'Start'); await q.click(start); const id = await P(() => FT.sessionName(FT.player.p));
+  await P(() => { FT.player.p.st = {}; FT.player.p.i = 4; FT.player.keep(); }); const card = await P(() => JSON.stringify(FT.player.p.list[4]));
+  await q.click('[data-a=quit]'); await P(() => { FT.start('num', 1, FT.numbers(1), { title: 'Numbers', k: 'L' }); FT.player.p.i = 2; FT.player.keep(); FT.leave(); });
+  await q.reload(); await q.waitForTimeout(200); assert.match(await text(), /^Continue, \d+ left$/); await q.click(start);
+  assert.equal(await P(() => FT.sessionName(FT.player.p)), id); assert.equal(await P(() => JSON.stringify(FT.player.p.list[FT.player.p.i])), card); assert.ok(await q.isVisible('.back'));
+  await q.click('[data-a=again]'); assert.equal(await P(() => FT.player.p.i), 0); assert.ok(!await q.isVisible('.back'));
+  // after a night, three new words come back first; after four days, a fresh start
+  const age = h => P(h => { const o = JSON.parse(localStorage.getItem('frtrainer-session')); o['stop:d1-learn'].t1 -= h * 36e5; localStorage.setItem('frtrainer-session', JSON.stringify(o)); }, h);
+  await P(() => { FT.start('stop', 'd1-learn', FT.BUILD.learn(LESSONS[0]), { title: 'Learn', k: 'R' }); FT.player.p.i = FT.player.p.list.length - 1; FT.player.keep(); FT.leave(); });
+  await age(12); assert.ok(await P(() => { FT.resume('stop:d1-learn'); const p = FT.player.p, x = p.list.slice(p.i); return x.length === 4 && x.slice(0, 3).every(e => e.t === 'word' && e.again); }), 'review after a break');
+  await P(() => FT.leave()); await age(100); assert.equal(await P(() => FT.savedSession('stop:d1-learn')), null);
   await b.close(); console.log(bad.length ? bad : 'online checks passed'); process.exit(bad.length ? 1 : 0);
 })().catch(e => { console.error(e.message); process.exit(1); });
