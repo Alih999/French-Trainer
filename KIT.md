@@ -26,3 +26,7 @@ For Claude, or anyone who edits the app.
 `tools/pack-audio.py` trims and levels the clips, joins them into `voice/`, writes `js/data/voice-index.js`, and with `--bus` builds the tracks. To replace one clip, the whole pack has to be written again, because the index holds byte positions.
 
 The clips for sound pairs, letters and the words of lessons 1 to 7 were hand-picked for version 1. They live in the `snd`, `words` and `d1` to `d7` packs: cut them out of the packs again with the index if you rebuild.
+
+## Saving the phone's progress online
+
+`js/sync.js` runs only in the phone app. It writes `progress/app.json` in the owner's private journal: `saved` (time), `report` (text for a teacher) and `data` (the same object as `FT.S`). The owner makes a GitHub key for that one repository and pastes it under Me. The key lives in that phone's browser only: never put one in this repository, in a progress code or in a chat. The online version cannot reach GitHub: to join the two, merge `data` with its database document `progress/main`.

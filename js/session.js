@@ -32,16 +32,20 @@ const show = top => {
   const y = $('#pbody')?.scrollTop || 0;
   box.innerHTML = `<div class="ptop"><button class="round ghost" data-a="quit" aria-label="Leave this session">${icon('x')}</button><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.list.length}" aria-valuenow="${P.i}" aria-label="Progress"><i style="width:${(P.i + (r ? 1 : 0)) / P.list.length * 100}%"></i></div><span class="chip">${icon(k)}${SK[k]}</span></div>
 <div id="pbody">${P.back ? `<p class="back"><span>You are back where you stopped.</span><button class="link" data-a="again" data-v="${E(name(P))}">Start again</button></p>` : ''}<div class="ex ex-${ex.t}">${ex.again ? '<p class="again">Once more</p>' : ''}${x.html(ex, P.st, r)}</div></div>
-<div class="pfoot ${r && !r.quiet ? (r.ok ? 'yes' : 'no') : ''}" ${r ? 'role="status"' : ''}>${r && !r.quiet ? feedback(ex, r) : ''}<div class="fbtn">${!r && (x.skip || ex.t === 'say') ? `<button class="btn soft" data-a="skip">${ex.t === 'say' ? (FT.canHear ? 'Can’t speak now' : 'I said it') : 'Skip'}</button>` : ''}${ex.t === 'say' && !r ? '' : `<button class="btn main" data-a="next" id="go" ${ready ? '' : 'disabled'}>${r ? 'Continue' : x.free ? x.go : 'Check'}</button>`}${r && !r.ok && ex.t === 'say' ? '<button class="btn soft" data-a="retry">Try again</button>' : ''}</div></div>`;
+<div class="pfoot ${r && !r.quiet ? (r.ok ? 'yes' : 'no') : ''}" ${r ? 'role="status"' : ''}>${r && !r.quiet ? feedback(ex, r) : ''}<div class="fbtn">${!r && (x.skip || ex.t === 'say') ? `<button class="btn soft" data-a="skip">${ex.t === 'say' ? (FT.canHear ? 'Can’t speak now' : 'I said it') : 'Skip'}</button>` : ''}${!r && x.give ? `<button class="btn soft" data-a="give">${x.give}</button>` : ''}${ex.t === 'say' && !r ? '' : `<button class="btn main" data-a="next" id="go" ${ready ? '' : 'disabled'}>${r ? 'Continue' : x.free ? x.go : 'Check'}</button>`}${r && !r.ok && ex.t === 'say' ? '<button class="btn soft" data-a="retry">Try again</button>' : ''}</div></div>`;
   const b = $('#pbody'); b.scrollTop = top ? 0 : y;
   if (top) { x.after?.(ex); const a = x.auto?.(ex); if (a && !quiet()) setTimeout(() => P && P.list[P.i] === ex && !P.res && FT.say(a[0], { v: a[1] }), 260); if (ex.t === 'num' && !quiet()) setTimeout(() => P && P.list[P.i] === ex && FT.sayNumber(ex.n), 260); if (/^(gap|type|dict|num)$/.test(ex.t) && !ex.o && matchMedia('(pointer:fine)').matches) $('#ans')?.focus(); }
   if (ex.t === 'sound' && !top) { const s = SOUNDS.find(q => q.id === ex.id); if (s.m) FT.mouth(s.m); }
 };
 const GOOD = ['Très bien !', 'Exactement !', 'Bravo !', 'Parfait !', 'C’est ça !'];
-const feedback = (ex, r) => r.spoken
-  ? `<p class="fh">${r.pc >= 90 ? 'Very clear' : r.ok ? 'Clear enough' : 'Not clear yet'}</p><p>${r.ok ? (r.pc < 100 ? 'Words in red were not understood.' : 'Every word was understood.') : 'Listen to the red words slowly, then try again.'}</p>`
-  : r.ok ? `<p class="fh">${GOOD[P.i % GOOD.length]}</p>${r.near ? `<p>Watch the accents: <b lang="fr">${E(r.answer)}</b></p>` : r.en || r.full ? `<p lang="fr">${E(r.full || r.answer)}</p>` : ''}`
-    : `<p class="fh">Not quite</p><p>${ex.t === 'pick' && ex.full ? `<b lang="fr">${E(FT.plain(ex.full))}</b> ` : ''}<b ${ex.of || ex.t !== 'pick' ? 'lang="fr"' : ''}>${E(r.full || r.answer)}</b>${ex.t === 'pick' && ex.full ? '' : r.en && !ex.err ? `<br>${E(r.en)}` : ''}</p>${ex.t === 'word' || !ex.wk ? '' : FT.hintBox(ex.w)}`;
+// The right French, with a button: every word in it can be tapped too.
+const heard = t => `<span class="again1"><b lang="fr">${FT.fr(t)}</b><button class="round sm" data-a="say" data-v="${E(t)}" aria-label="Play the answer">${icon('sound')}</button></span>`;
+const feedback = (ex, r) => {
+  if (r.spoken) return `<p class="fh">${r.pc >= 90 ? 'Very clear' : r.ok ? 'Clear enough' : 'Not clear yet'}</p><p>${r.ok ? (r.pc < 100 ? 'Words in red were not understood.' : 'Every word was understood.') : 'Listen to the red words slowly, then try again.'}</p>`;
+  const french = ex.t === 'num' ? '' : ex.t === 'type' ? ex.w[0] : ex.t === 'pick' ? ex.full || '' : r.full || r.answer, other = ex.t === 'num' ? r.answer : ex.t === 'pick' && !(ex.of && ex.full) ? r.answer : '';
+  if (r.ok) return `<p class="fh">${GOOD[P.i % GOOD.length]}</p>${r.near ? `<p>${r.note || 'Watch the accents.'}</p>` : ''}${french ? heard(french) : ''}`;
+  return `<p class="fh">Not quite</p>${french ? heard(french) : ''}${other || (r.en && !ex.err) ? `<p>${E(other || r.en)}</p>` : ''}${ex.t === 'word' || !ex.wk ? '' : FT.hintBox(ex.w)}`;
+};
 const check = () => {
   if (!P || P.res) return; const ex = P.list[P.i], x = X[ex.t]; if (!x.check) return;
   const r = x.check(ex, P.st); clock(); P.res = r;
@@ -49,12 +53,12 @@ const check = () => {
   if (ex.t === 'pairs') { gain(k, 3); return next(); }
   FT.ding(r.ok);
   if (first) { const a = P.sk[k] ||= [0, 0]; a[1] += 1; a[0] += r.spoken ? r.pc / 100 : r.ok ? 1 : 0; P.n++; }
-  const wk = ex.wk || (typeof ex.w === 'string' ? ex.w : null); if (wk) P.words[wk] = P.words[wk] === 0 || !r.ok ? 0 : r.near ? 2 : P.words[wk] === 2 ? 2 : 1;
+  const wk = ex.wk || (typeof ex.w === 'string' ? ex.w : null); if (wk) P.words[wk] = P.words[wk] === 0 || !r.ok ? 0 : r.near || r.help ? 2 : P.words[wk] === 2 ? 2 : 1;
   if (r.ok) { gain(k, first ? 2 : 1); if (ex.err && FT.S.err[ex.err]) FT.put('err', ex.err, { ...FT.S.err[ex.err], ok: 1 }); }
   else {
     const line = r.full || r.answer; P.bad = [...P.bad.filter(b => b[0] !== line), [line, r.got || '', ex.t]].slice(-8);
     if (ex.t === 'gap' && !ex.err) FT.addErr(r.wrongFull, r.full, 'Missing word'); if (ex.t === 'dict') FT.addErr(r.got, r.answer, 'Dictation'); if (ex.t === 'tiles' && !ex.err && !ex.say) FT.addErr(r.got, r.answer, 'Word order or choice');
-    if (P.kind !== 'test' && first && ex.t !== 'say') P.list.push({ ...ex, again: 1 });
+    if (P.kind !== 'test' && first && ex.t !== 'say') P.list.splice(ex.t === 'type' ? P.i + 5 : P.list.length, 0, { ...ex, again: 1 }); // a forgotten word comes back after a few cards
   }
   if (ex.t === 'ear') FT.put('ear', ex.g, { h: (String(FT.S.ear[ex.g]?.h || '') + (r.ok ? 1 : 0)).slice(-20) });
   if (r.spoken) FT.put('pron', FT.key(ex.fr).slice(0, 60), { s: r.pc });
@@ -81,13 +85,13 @@ const end = () => {
   if (P.kind === 'num' && P.pc >= 80) { const lv = +FT.setting('nums', 1); if (lv === P.arg && lv < 3) FT.put('set', 'nums', { v: lv + 1 }); }
   if (P.kind === 'test') FT.put('tests', 't' + Date.now(), { p: P.pc ?? 0, sk: Object.fromEntries(Object.entries(P.sk).map(([k, v]) => [k, Math.round(v[0] / v[1] * 100)])) });
   FT.touch({ m: (FT.day().m || 0) + Math.max(1, Math.round(P.used / 6e4)) }); if (P.id) FT.finish(P.id);
-  put(name(P)); P.over = 1; FT.ding(true); show(1);
+  put(name(P)); P.over = 1; FT.ding(true); show(1); FT.sync?.now();
 };
 const over = () => {
   const box = $('#player'), t = Math.max(1, Math.round(P.used / 6e4)), nx = P.id ? FT.nextTask() : null, test = P.kind === 'test';
   document.body.classList.add('busy'); box.hidden = false; box.dataset.k = P.k;
   box.innerHTML = `<div id="pbody"><div class="done">${FT.beaver('happy')}<h2>${test ? (P.pc >= 80 ? 'Ready to move on' : P.pc >= 60 ? 'A good base' : 'Repeat before you go on') : P.pc === null || P.pc >= 85 ? 'Très bien !' : P.pc >= 60 ? 'Good work' : 'That was a hard one'}</h2><p class="sub">${E(P.title)}</p><div class="facts">${P.pc === null ? '' : `<div><b>${P.pc}%</b>right first time</div>`}<div><b>+${P.xp}</b>points</div><div><b>${t}</b>minute${t === 1 ? '' : 's'}</div></div>${test ? Object.entries(P.sk).map(([k, v]) => `<div class="meter" data-k="${k}"><span>${icon(k)}${SK[k]}</span><div class="bar"><i style="width:${v[0] / v[1] * 100}%"></i></div><b>${Math.round(v[0] / v[1] * 100)}%</b></div>`).join('') + `<p class="sub">${P.pc >= 80 ? 'Go on to the next lessons.' : 'Do the weakest skill again, then take a new checkpoint.'}</p>` : ''}${P.bad.length ? `<h3>Look at these again tomorrow</h3>${P.bad.slice(-3).map(b => `<div class="row1"><div><b lang="fr">${E(b[0])}</b>${b[1] ? `<span class="en">You answered: ${E(b[1])}</span>` : ''}</div>${/^\d+$/.test(b[0]) ? '' : `<button class="round sm" data-a="say" data-v="${E(b[0])}" aria-label="Play">${icon('sound')}</button>`}</div>`).join('')}` : ''}</div></div><div class="pfoot"><div class="fbtn">${nx ? `<button class="btn soft" data-a="leave">Stop here</button><button class="btn main" data-a="task" data-v="${E(nx.id)}">Next: ${E(nx.t)}</button>` : '<button class="btn main" data-a="leave">Finish</button>'}</div></div>`;
 };
-const leave = () => { FT.stop(); FT.hush(); if (P && !P.over) { clock(); FT.touch({ m: (FT.day().m || 0) + Math.round(P.used / 6e4) }); P.used = 0; keep(); } P = null; show(); FT.draw(1); };
+const leave = () => { FT.stop(); FT.hush(); if (P && !P.over) { clock(); FT.touch({ m: (FT.day().m || 0) + Math.round(P.used / 6e4) }); P.used = 0; keep(); FT.sync?.now(); } P = null; show(); FT.draw(1); };
 FT.add({ leave, start, resume, savedSession: saved, sessionName: name, player: { get p() { return P; }, set p(v) { P = v; }, show, check, next, skip, leave, keep, quiet } });
 }
