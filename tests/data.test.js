@@ -49,6 +49,11 @@ test('finding a word from memory: small slips are nearly right', () => {
   assert.equal(FT.letters('un ami, une amie'), 'un   a _ _'); assert.equal(FT.letters('l’eau (f.)'), 'l ’ e _ _');
   for (const l of LESSONS) { const L = FT.BUILD.learn(l); for (const v of l.vocab) { const a = L.findIndex(e => e.t === 'word' && e.w === v), b = L.findIndex((e, i) => i > a && (e.t === 'type' && e.w === v || e.t === 'tiles' && e.en === v[1])); assert.ok(a >= 0 && b > a + 1, v[0] + ' is not recalled'); } }
 });
+test('speaking answers: a first word, and a repeated question is noticed', () => {
+  const ask = LESSONS.slice(0, 8).flatMap(l => FT.BUILD.speak(l).filter(e => e.t === 'open')), q = ask.find(e => e.q === 'Vous êtes ingénieur ?');
+  assert.equal(FT.starter(q), 'Oui, je suis …'); assert.equal(FT.starter(ask[0]), 'Bonjour ! Je suis …');
+  assert.ok(FT.echo(q, 'vous êtes à Genève vous êtes ingénieur')); assert.ok(!FT.echo(q, 'oui je suis ingénieur')); assert.ok(!FT.echo(q, '')); for (const e of LESSONS.flatMap(l => FT.BUILD.speak(l).filter(x => x.t === 'open'))) assert.ok(!FT.echo(e, e.model), e.q);
+});
 test('two copies of progress keep the points of both', () => {
   const a = { ...FT.blank(), days: { 5: { x: { L: 10, R: 4 }, t: 1 } }, done: { 'd1-learn': { v: 1, p: 90, t: 9 } } };
   const m = FT.merge(a, { days: { 5: { x: { L: 3, S: 8 }, t: 2 } }, done: { 'd1-learn': { v: 1, p: 20, t: 3 }, 'd1-read': { v: 1, p: '<img>', t: 3 } } });

@@ -21,7 +21,7 @@ const { chromium } = require('playwright'), url = process.argv[2] || 'http://loc
           else if (ex.t === 'tiles') { const left = ex.bank.map((x, i) => [x, i]), t = FT.wordsOf(ex.fr); if (wrong) t.reverse(); for (const x of t) ck(`.bank [data-v="${left.splice(left.findIndex(q => q[0] === x), 1)[0][1]}"]`); }
           else if (ex.t === 'pairs') { for (const i of ex.l) { ck(`[data-a=pl][data-v="${i}"]`); ck(`[data-a=pr][data-v="${i}"]`); } continue; }
           else if (ex.t === 'gap') type(wrong ? 'zut' : ex.a.split('|')[0]); else if (ex.t === 'dict') type(wrong ? 'zut' : ex.fr); else if (ex.t === 'type') type(wrong ? 'zut' : FT.plain(ex.w[0])); else if (ex.t === 'num') type(wrong ? '3' + ex.n % 10 : String(ex.n));
-          else if (ex.t === 'say') { ck('[data-a=skip]'); continue; } else if (ex.t === 'open') { type('Bonjour, je suis là.'); ck('[data-a=model]'); ck('[data-a=self]'); }
+          else if (ex.t === 'say') { ck('[data-a=skip]'); continue; } else if (ex.t === 'open') { type('Bonjour, je suis là.'); if (!wrong) { ck('#go'); if (!$('.model')) throw Error(j + ' shows no model answer'); if (Math.random() < .5) ck('[data-a=self]'); } else { ck('[data-a=model]'); ck('[data-a=self]'); } }
           if ($('#go').disabled) throw Error(j + ' stuck on ' + JSON.stringify(ex).slice(0, 200)); ck('#go');
           if (!FT.X[ex.t].free) { if (FT.player.p.res && FT.player.p.res.ok === wrong && !(ex.t === 'num')) throw Error(j + ' marked wrongly ' + JSON.stringify(ex).slice(0, 250)); if (FT.player.p.res) ck('#go'); }
         }
