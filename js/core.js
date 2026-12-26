@@ -63,6 +63,13 @@ const total = d => Object.values(d.x || {}).reduce((a, b) => a + (+b || 0), 0);
 const goal = () => +setting('goal', 40);
 const xp = (k, n) => { const o = day(), x = { ...o.x }; x[k] = (+x[k] || 0) + n; touch({ x }); };
 const week = () => { const w = { L: 0, R: 0, W: 0, S: 0 }; for (let d = dayNo() - 6; d <= dayNo(); d++) for (const k in w) w[k] += +S.days[d]?.x?.[k] || 0; return w; };
+// The goal is a week, not a day: a low day is fine. Hours rise from 2 to 6, then to what the date needs.
+// Alliance Française plans about 650 hours of class up to B2: about 14 a week for one year, 9 a week for a year and a half.
+const monday = () => { const d = dayNo(); return d - (d + 3) % 7; };
+const weekMin = () => { let n = 0; for (let d = monday(); d <= dayNo(); d++) n += +S.days[d]?.m || 0; return n; };
+const weekDays = () => { let n = 0; for (let d = monday(); d <= dayNo(); d++) if (total(day(d)) || day(d).m) n++; return n; };
+const weekNo = () => { const f = Math.min(dayNo(), ...Object.keys(S.days).filter(d => total(S.days[d])).map(Number)); return Math.floor((dayNo() - f) / 7) + 1; };
+const weekGoal = () => { const w = weekNo(); return 60 * (w <= 2 ? 2 : w <= 8 ? 6 : +setting('months', 12) > 12 ? 9 : 14); };
 const streak = () => { let d = dayNo(), n = 0; if (!total(day(d))) d--; while (total(day(d))) { n++; d--; } return n; };
 
 /* ---------- word scheduler: FSRS-6 with its published default weights ----------
@@ -103,11 +110,23 @@ const lessons = () => [...LESSONS, ...Object.entries(S.extra).filter(([, x]) => 
 const lesson = id => lessons().find(l => l.id === id);
 const done = (l, s) => !!S.done[l.id + '-' + s]?.v, full = l => STEPS.every(s => done(l, s[0]));
 const current = () => lesson(setting('les')) && !full(lesson(setting('les'))) ? lesson(setting('les')) : lessons().find(l => !full(l)) || lessons().at(-1);
+// Learn stops come in parts of about five new words. Part n of a lesson is saved as "d2-learn.n"; the whole stop as "d2-learn".
+const parts = l => Math.max(1, Math.ceil(l.vocab.length / 5));
+const part = l => { let n = 1; while (n < parts(l) && S.done[l.id + '-learn.' + n]?.v) n++; return n; };
+const slice = (a, n, of) => a.slice(Math.round((n - 1) * a.length / of), Math.round(n * a.length / of));
+// The basics: which one comes next, before lesson l may bring new words.
+const baseDone = b => !!S.done['base-' + b.id]?.v;
+const baseFor = l => { const i = LESSONS.findIndex(x => x.id === l?.id) + 1; return BASICS.find(b => !baseDone(b) && (!i || b.before <= i)); };
+const nextBase = () => baseFor(lessons().find(l => !done(l, 'learn')));
+const newToday = () => Object.keys(S.cards).filter(k => !k.startsWith('r_') && S.cards[k].r === 1 && S.cards[k].last === dayNo()).length;
+// New words a day: a light start, then more, and none while many old words are waiting. At this pace a year brings about 3,000 words.
+const newLimit = () => { const n = Object.keys(S.cards).filter(k => !k.startsWith('r_')).length; return due().length > 25 ? 0 : n < 70 ? 5 : n < 400 ? 8 : 10; };
+const rulesDue = () => BASICS.filter(b => baseDone(b) && (card('r_' + b.id)?.due ?? 0) <= dayNo());
 const wkey = w => w[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_');
 const vocabAll = () => [...lessons().flatMap(l => l.vocab), ...Object.values(EDW).flat()];
-// The deck: words of lessons whose Learn stop is finished, plus textbook words the learner added.
+// The deck: words of lessons whose Learn stop is finished or half done, plus textbook words the learner added.
 const deck = () => {
-  const a = lessons().filter(l => done(l, 'learn')).flatMap(l => l.vocab), b = Object.keys(EDW).filter(n => S.done['edw-' + n]?.v).flatMap(n => EDW[n]), seen = new Set();
+  const a = lessons().flatMap(l => done(l, 'learn') ? l.vocab : l.vocab.filter(w => S.cards[wkey(w)])), b = Object.keys(EDW).filter(n => S.done['edw-' + n]?.v).flatMap(n => EDW[n]), seen = new Set();
   return [...a, ...b].map(w => ({ k: wkey(w), w })).filter(c => !seen.has(c.k) && seen.add(c.k));
 };
 const due = () => deck().filter(c => (card(c.k)?.due ?? 0) <= dayNo());
@@ -120,6 +139,6 @@ const mastery = k => LESSONS.reduce((a, l) => { const x = S.done[l.id + '-' + ST
 const addErr = (wrong, right, rule) => { if (wrong && right && bare(wrong) !== bare(right)) put('err', bare(right).replace(/[^a-z0-9]+/g, '_').slice(0, 60) || 'x', { wrong: String(wrong).slice(0, 300), right: String(right).slice(0, 300), rule: String(rule || '').slice(0, 300) }); };
 const errors = () => Object.entries(S.err).filter(([, e]) => !e.ok).map(([id, e]) => ({ id, ...e })).sort((a, b) => b.t - a.t);
 
-FT.add({ E, dayNo, shuffle, key, plain, bare, GROUPS, merge, blank, put, save, setting, day, touch, total, goal, xp, week, streak, grade, recall, card, review, strength, STEPS, SK, validLesson, lessons, lesson, done, full, current, wkey, vocabAll, deck, due, soundsDone, mastery, addErr, errors,
+FT.add({ E, dayNo, shuffle, key, plain, bare, GROUPS, merge, blank, put, save, setting, day, touch, total, goal, xp, week, streak, weekMin, weekDays, weekNo, weekGoal, grade, recall, card, review, strength, STEPS, SK, validLesson, lessons, lesson, done, full, current, parts, part, slice, baseDone, baseFor, nextBase, newToday, newLimit, rulesDue, wkey, vocabAll, deck, due, soundsDone, mastery, addErr, errors,
   get S() { return S; }, get saveOK() { return saveOK; }, onSave: f => listeners.push(f), flush: () => listeners.forEach(f => f(S)) });
 }

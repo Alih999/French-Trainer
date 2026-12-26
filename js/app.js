@@ -4,7 +4,7 @@ const { E, V, icon, setting, put } = FT, $ = s => document.querySelector(s), roo
 const HOME = 'https://alih999.github.io/French-Trainer/';
 const U = FT.U = { v: 'today', arg: '', place: '', plans: {}, mode: '', scene: '', chat: [], busy: 0, live: '', err: '', draft: '', find: '', exam: 0 };
 const TABS = [['today', 'Today'], ['learn', 'Learn'], ['practise', 'Practise'], ['tutor', 'Tutor'], ['me', 'Me']];
-const PARENT = { lesson: 'learn', book: 'learn', sounds: 'practise', words: 'practise', listen: 'practise', exam: 'practise' };
+const PARENT = { lesson: 'learn', book: 'learn', sounds: 'practise', words: 'practise', listen: 'practise', exam: 'practise', rules: 'learn' };
 
 /* ---------- drawing ---------- */
 const draw = top => {
@@ -31,8 +31,15 @@ const run = (v, fresh) => {
   if (a === 'mode') { openMode(arg); return go('tutor'); }
   const o = { id }, open = !$('#player').hidden; let ok = !fresh && FT.resume(v, id);
   if (ok) { if (!open) trail(); return; }
-  if (a === 'stop') { const i = arg.lastIndexOf('-'), l = FT.lesson(arg.slice(0, i)), s = FT.STEPS.find(x => x[0] === arg.slice(i + 1)); if (l && s) ok = FT.start('stop', arg, FT.BUILD[s[0]](l), { ...o, title: s[1] + ': ' + l.title, k: s[2] }); }
+  if (a === 'stop') { const i = arg.lastIndexOf('-'), l = FT.lesson(arg.slice(0, i)), s = FT.STEPS.find(x => x[0] === arg.slice(i + 1)); if (l && s) {
+      const of = FT.parts(l), n = s[0] === 'learn' && !FT.done(l, 'learn') ? FT.part(l) : 0;
+      ok = FT.start('stop', arg, n ? FT.BUILD.learn(l, n) : FT.BUILD[s[0] === 'learn' ? 'again' : s[0]](l), { ...o, title: s[1] + ': ' + l.title + (n && of > 1 ? `, part ${n} of ${of}` : ''), k: s[2], ...(n && n < of ? { part: n } : {}) });
+    } }
+  if (a === 'base') { const b = BASICS.find(x => x.id === arg); if (b) ok = FT.start('base', arg, FT.base(arg), { ...o, title: b.t, k: 'R' }); }
+  if (a === 'rules') ok = FT.start('rules', '', FT.rulesFor(), { ...o, title: 'Rule review', k: 'R' });
   if (a === 'words') ok = FT.start('words', '', FT.wordsFor(), { ...o, title: 'Word review', k: 'R' });
+  // A tired day: the most useful five minutes, whatever is waiting.
+  if (a === 'low') { if (FT.due().length) ok = FT.start('words', '', FT.wordsFor(6), { ...o, title: 'Word review', k: 'R' }); else { const b = FT.nextBase(); return run(FT.rulesDue().length ? 'rules' : b ? 'base:' + b.id : 'ear', fresh); } }
   if (a === 'num') { const n = +setting('nums', 1); ok = FT.start('num', n, FT.numbers(n), { ...o, title: 'Numbers by ear', k: 'L' }); }
   if (a === 'ear') ok = FT.start('ear', arg, FT.ear(arg, 10), { ...o, title: 'Ear training', k: 'L' });
   if (a === 'sound') { const x = SOUNDS.find(s => s.id === arg); if (x) ok = FT.start('sound', arg, FT.sound(arg), { ...o, title: 'Sound: ' + x.sp, k: 'S' }); }
@@ -91,12 +98,13 @@ const saveAudio = async list => {
   } catch { offText('This browser cannot save the audio.'); }
   O.busy = 0;
 };
-const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
+const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', 'x2-rules', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
 
 /* ---------- the word card: tap any French word ---------- */
+const meaning = w => GLOSS[w] || GLOSS[w.replace(/^(?:qu|[ldjnsmtc])'/, '')] || '';
 const word = (w, x) => {
   const p = $('#pop'), v = FT.vocabAll().find(q => FT.key(FT.plain(q[0])).split(/,\s*|\s+/).filter(s => !/^(un|une|le|la|les|des|du|de)$/.test(s)).join(' ') === w || FT.key(q[0]) === w), ipa = window.IPA?.[w];
-  FT.say(w); p.hidden = false; p.innerHTML = `<div><b lang="fr">${E(w)}</b>${ipa ? `<span class="spelt">${E(FT.spellIpa(ipa))}</span> <span class="ipa">/${E(ipa)}/</span>` : ''}<p id="pm">${v ? E(v[1]) : ''}</p></div><button class="round sm" data-a="say" data-v="${E(w)}" aria-label="Play">${icon('sound')}</button><button class="pill" data-a="spell" data-v="${E(w)}">Spell</button>${!v && FT.ai ? `<button class="pill" data-a="mean" data-v="${E(w)}">Meaning</button>` : ''}<button class="round sm ghost" data-a="popx" aria-label="Close">${icon('x')}</button>`;
+  FT.say(w); p.hidden = false; p.innerHTML = `<div><b lang="fr">${E(w)}</b>${ipa ? `<span class="spelt">${E(FT.spellIpa(ipa))}</span> <span class="ipa">/${E(ipa)}/</span>` : ''}<p id="pm">${E(meaning(w) || v?.[1] || '')}</p></div><button class="round sm" data-a="say" data-v="${E(w)}" aria-label="Play">${icon('sound')}</button><button class="pill" data-a="spell" data-v="${E(w)}">Spell</button>${!v && !meaning(w) && FT.ai ? `<button class="pill" data-a="mean" data-v="${E(w)}">Meaning</button>` : ''}<button class="round sm ghost" data-a="popx" aria-label="Close">${icon('x')}</button>`;
   document.querySelectorAll('.w.on').forEach(q => q.classList.remove('on')); x?.classList.add('on');
 };
 
@@ -142,7 +150,7 @@ const A = {
   syncoff: () => { FT.sync.forget(); draw(); }, syncnow: () => FT.sync.now(1),
   link: async () => { const u = HOME + '#sync=' + await pack(); $('#lnk').innerHTML = `<p class="sub">Tap it on the phone that has the app. If you are on a computer, copy the code instead.</p><div class="rowb"><a class="btn main" target="_blank" rel="noopener" href="${E(u)}">Open the phone app with my progress</a></div>`; },
   paste: async () => { try { await take($('#code').value); draw(); $('#cm').textContent = 'Progress added.'; } catch { $('#cm').textContent = 'That code is not complete. Copy it again from the other version.'; } },
-  goal: v => set('goal', +v), spd: v => set('speed', +v), auto: v => set('auto', +v), fx: v => set('fx', +v), voice: v => { set('voice', v); FT.say(LESSONS[0].dlg[0][1]); }, theme: v => set('theme', v)
+  months: v => set('months', +v), other: v => { FT.touch({ m: (FT.day().m || 0) + +v }); toast(v + ' minutes added to this week.'); draw(); }, spd: v => set('speed', +v), auto: v => set('auto', +v), fx: v => set('fx', +v), voice: v => { set('voice', v); FT.say(LESSONS[0].dlg[0][1]); }, theme: v => set('theme', v)
 };
 const pair = (side, v) => {
   const s = st(), e = ex(); s.bad = null; s[side] = s[side] === v ? undefined : v; if (side === 'l' && s.l !== undefined) FT.say(e.p[v][0]);

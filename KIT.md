@@ -13,6 +13,15 @@ For Claude, or anyone who edits the app.
 7. Run `node --test tests/data.test.js`. It says what is missing.
 8. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
 
+## Rules, parts and pace
+
+- `js/data/basics.js` holds the 11 rule steps. `before` says which lesson needs the rule. Each question names the card it belongs to. Rules come back for review through the word scheduler, under `r_<id>`.
+- In a lesson, example number n must show rule number n. The Learn stop cuts the words into parts of at most five and saves each part as `d2-learn.1`.
+- A drill has three parts: the sentence, the answer, and its English.
+- Every word of the course needs a line in `js/data/gloss.js`: it is what a tap on the word shows.
+- New recordings go into a new pack with `tools/add-pack.py`, so phones keep the audio they have.
+- `newLimit` in `js/core.js` sets the new words a day (5, 8, then 10; none while more than 25 words wait). `weekGoal` sets the hours a week.
+
 ## Recordings
 
 `node tools/voice-list.js > list.json` lists every text. What worked best, checked with Whisper small:

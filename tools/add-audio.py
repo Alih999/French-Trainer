@@ -7,10 +7,10 @@ from importlib.machinery import SourceFileLoader
 here = os.path.dirname(os.path.abspath(__file__)); pa = SourceFileLoader('pa', here + '/pack-audio.py').load_module()
 P = (sys.argv[2] if len(sys.argv) > 2 else 'x1') + '-'; D = pa.ROOT + 'js/data/'
 JS = "const fs=require('fs');const g=new Function(['lessons-1','lessons-2','edito','tricks','voice-index'].map(f=>fs.readFileSync(process.argv[1]+f+'.js','utf8')).join('\\n')+';return{LESSONS,EDW,TRICKS,VOX}')();console.log(JSON.stringify({groups:[...g.LESSONS.map(l=>[l.id,l.vocab.map(v=>v[0])]),['book',Object.values(g.EDW).flat().map(v=>v[0])]],tricks:g.TRICKS,vox:g.VOX}))"
-d = json.loads(subprocess.check_output(['node', '-e', JS, D])); vox = {p: v for p, v in d['vox'].items() if not re.match(r'x\d+-', p)}
+d = json.loads(subprocess.check_output(['node', '-e', JS, D])); vox = {p: v for p, v in d['vox'].items() if not p.startswith(P)}
 have = {k for v in vox.values() for k, _ in v}; single = []
 for f in os.listdir(pa.ROOT + 'voice'):
-    if re.match(r'x\d+-', f): os.remove(pa.ROOT + 'voice/' + f)
+    if f.startswith(P): os.remove(pa.ROOT + 'voice/' + f)
 def write(p, items):
     b = [pa.mp3(pa.load(pa.h(k) + s)) for k, s in items]
     if b: open(f'{pa.ROOT}voice/{P}{p}.mp3', 'wb').write(b''.join(b)); vox[P + p] = [[k, len(x)] for (k, _), x in zip(items, b)]

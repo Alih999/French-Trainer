@@ -4,12 +4,38 @@ const at = p => path.join(__dirname, '..', p), store = {};
 const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : el(), set: () => true, apply: () => el() });
 const ctx = vm.createContext({ console, setTimeout: () => 0, clearTimeout() {}, navigator: {}, document: { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, Audio: function () { return el(); }, indexedDB: { open: () => ({}) }, matchMedia: () => ({}), URL, Blob, TextEncoder });
 ctx.window = ctx;
-for (const f of ['data/lessons-1', 'data/lessons-2', 'data/speakers', 'data/sounds', 'data/edito', 'data/ipa', 'data/say', 'data/tricks', 'data/pics', 'data/voice-index', 'core', 'read', 'art', 'audio', 'speech', 'ai', 'exercises']) vm.runInContext(fs.readFileSync(at('js/' + f + '.js'), 'utf8'), ctx, { filename: f });
+for (const f of ['data/lessons-1', 'data/lessons-2', 'data/basics', 'data/gloss', 'data/speakers', 'data/sounds', 'data/edito', 'data/ipa', 'data/say', 'data/tricks', 'data/pics', 'data/voice-index', 'core', 'read', 'art', 'audio', 'speech', 'ai', 'exercises']) vm.runInContext(fs.readFileSync(at('js/' + f + '.js'), 'utf8'), ctx, { filename: f });
 const get = s => vm.runInContext(s, ctx), FT = get('FT'), LESSONS = get('LESSONS'), MALE = get('MALE');
 
 test('24 complete lessons', () => {
   assert.equal(LESSONS.length, 24); assert.equal(new Set(LESSONS.map(l => l.id)).size, 24);
   for (const l of LESSONS) { assert.ok(FT.validLesson(l), l.id); assert.ok(l.vocab.length >= 9, l.id + ' words'); assert.ok(l.drill.length >= 5, l.id + ' drills'); for (const d of l.drill) assert.match(d[0], /____/, d[0]); }
+});
+test('every rule card shows an example, and basics are complete', () => {
+  const B = get('BASICS'), P = get('PAIRS').map(p => p.id); assert.equal(new Set(B.map(b => b.id)).size, B.length);
+  for (const l of LESSONS) assert.ok(l.gram.ex.length >= l.gram.p.length, l.id);
+  for (const b of B) {
+    assert.ok(b.cards.length <= 3 && b.sum.length < 150, b.id); assert.deepEqual([...new Set(b.q.map(q => q[0]))].sort(), b.cards.map((_, i) => i), b.id);
+    for (const c of b.cards) for (const x of c[2]) assert.ok(FT.hasClip(x[0]), x[0]);
+    for (const q of b.q) { if (q[1] === 'ear') assert.ok(P.includes(q[2])); else if (q[1] === 'gap') assert.ok(FT.hasClip(FT.X.gap.check({ q: q[2], a: q[3] }, { val: '' }).full), q[2]); else assert.ok(FT.hasClip(q[1] === 'ask' ? q[4] : q[2]), JSON.stringify(q)); if (q[1] === 'read') assert.equal(q[3], FT.pronText(q[2]), q[2]); }
+    for (const ex of FT.base(b.id)) { assert.ok(FT.X[ex.t].html(ex, {}).length > 20); if (ex.t === 'pick') assert.equal(new Set(ex.o).size, ex.o.length); }
+  }
+});
+test('every word of the course has a meaning, and every gap sentence its English', () => {
+  const G = get('GLOSS'), miss = new Set(), names = /^(karim|haddad|claire|roy|paul|martin|luc|tremblay|marie|david|omar|nadia|paris|ottawa|hassan|amir|karimi|moncton|sophie|canada|montréal|léa|saint-jean|québec|julie|marc|sami|hamid|reza|samira|iran|halifax|julien|lyon|ali|tcf)$/;
+  const see = t => FT.wordsOf(t).forEach(w => { const k = FT.key(w).replace(/^['\-/]+|['\-/]+$/g, ''); if (/[a-zà-ÿœ]/.test(k) && !/[\d$@_]/.test(k) && !G[k] && !G[k.replace(/^(?:qu|[ldjnsmtc])'/, '')] && !names.test(k)) miss.add(k); });
+  for (const l of LESSONS) { [...l.dlg.map(x => x[1]), ...[...l.gram.ex, ...l.speak.say, ...l.speak.ask].map(x => x[0]), l.read.fr, l.write.model, l.speak.model, ...l.drill.map(d => FT.X.gap.check({ q: d[0], a: d[1] }, { val: '' }).full)].forEach(see); for (const d of l.drill) assert.ok(d[2], d[0]); }
+  get('BASICS').forEach(b => b.cards.forEach(c => c[2].forEach(x => see(x[0])))); assert.deepEqual([...miss], []);
+});
+test('the week goal rises slowly', () => {
+  const D = FT.S.days, d = FT.dayNo(); FT.S.days = { [d]: { x: { L: 5 }, m: 7, t: 1 } }; assert.equal(FT.weekGoal(), 120); assert.equal(FT.weekMin(), 7); FT.S.days[d - 20] = { x: { L: 5 }, t: 1 }; assert.equal(FT.weekGoal(), 360); FT.S.days[d - 80] = { x: { L: 5 }, t: 1 }; assert.equal(FT.weekGoal(), 840); FT.S.set.months = { v: 18, t: 1 }; assert.equal(FT.weekGoal(), 540); delete FT.S.set.months; FT.S.days = D;
+});
+test('a lesson comes in small parts, and earlier progress keeps its place', () => {
+  const put = (k, v = { v: 1 }) => { FT.S.done[k] = { ...v, t: 1 }; };
+  for (const l of LESSONS) for (let n = 1; n <= FT.parts(l); n++) { const w = FT.BUILD.learn(l, n).filter(e => e.t === 'word').length; assert.ok(w >= 3 && w <= 5, l.id + ' part ' + n + ': ' + w); }
+  const d2 = LESSONS[1]; assert.equal(FT.part(d2), 1); put('d2-learn.1'); assert.equal(FT.part(d2), 2); assert.ok(!FT.done(d2, 'learn')); put('d2-learn'); assert.ok(FT.done(d2, 'learn')); assert.equal(FT.deck().filter(c => d2.vocab.includes(c.w)).length, d2.vocab.length);
+  delete FT.S.done['d2-learn']; delete FT.S.done['d2-learn.1'];
+  put('d1-learn'); assert.equal(FT.nextBase().id, 'end'); for (const b of get('BASICS').filter(b => b.before <= 2)) put('base-' + b.id); assert.equal(FT.nextBase(), undefined); FT.S.done = {};
 });
 test('answers are not always in the same place', () => { const n = [0, 0, 0, 0]; for (const l of LESSONS) for (const q of [...l.lq, ...l.read.q]) n[q[2]]++; assert.ok(Math.max(...n) < .6 * n.reduce((a, b) => a + b), n.join()); });
 test('every stop builds, and its own right answer is accepted', () => {

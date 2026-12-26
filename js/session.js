@@ -10,13 +10,13 @@ const keep = () => { if (P && !P.over) put(name(P), P); };
 // The place in one task, or the one left last.
 const saved = v => { const o = slots(), p = v ? o[v] : Object.values(o).find(x => x.i > 0); return p && (p.i > 0 || p.res) ? p : null; };
 const quiet = () => FT.setting('auto', 1) === 0;
-// kind: stop, words, num, ear, sound, fix, test
+// kind: stop, base, rules, words, num, ear, sound, fix, test
 const start = (kind, arg, list, o = {}) => {
   if (!list.length) return false;
   FT.stop(); FT.track.pause(); P = { kind, arg, list, i: 0, st: {}, res: null, sk: {}, bad: [], words: {}, xp: 0, n: 0, t0: Date.now(), t1: Date.now(), used: 0, title: '', k: 'R', ...o };
   warm(); keep(); show(1); return true;
 };
-const warm = () => { if (P.kind !== 'stop') return; const l = P.arg.split('-')[0]; FT.warm(l); if (P.arg.endsWith('-learn')) FT.warm('x1-' + l); };
+const warm = () => { if (P.kind === 'base' || P.kind === 'rules') FT.warm('x2-rules'); if (P.kind !== 'stop') return; const l = P.arg.split('-')[0]; FT.warm(l); if (P.arg.endsWith('-learn')) FT.warm('x1-' + l); };
 // Back to the saved place. After a long break the last three new words come first.
 const resume = (v, id) => {
   const p = saved(v); if (!p) return false; FT.stop(); FT.track.pause(); P = p; if (id) P.id = id;
@@ -44,7 +44,8 @@ const feedback = (ex, r) => {
   if (r.spoken) return `<p class="fh">${r.pc >= 90 ? 'Very clear' : r.ok ? 'Clear enough' : 'Not clear yet'}</p><p>${r.ok ? (r.pc < 100 ? 'Words in red were not understood.' : 'Every word was understood.') : 'Listen to the red words slowly, then try again.'}</p>`;
   const french = ex.t === 'num' ? '' : ex.t === 'type' ? ex.w[0] : ex.t === 'pick' ? ex.full || '' : r.full || r.answer, other = ex.t === 'num' ? r.answer : ex.t === 'pick' && !(ex.of && ex.full) ? r.answer : '';
   if (r.ok) return `<p class="fh">${GOOD[P.i % GOOD.length]}</p>${r.near ? `<p>${r.note || 'Watch the accents.'}</p>` : ''}${french ? heard(french) : ''}`;
-  return `<p class="fh">Not quite</p>${french ? heard(french) : ''}${other || (r.en && !ex.err) ? `<p>${E(other || r.en)}</p>` : ''}${ex.t === 'word' || !ex.wk ? '' : FT.hintBox(ex.w)}`;
+  const why = ex.ru && BASICS.find(b => b.id === ex.ru).sum;
+  return `<p class="fh">Not quite</p>${french ? heard(french) : ''}${other || (r.en && !ex.err) ? `<p>${E(other || r.en)}</p>` : ''}${ex.t === 'word' || !ex.wk ? '' : FT.hintBox(ex.w)}${why ? `<p class="note"><b>The rule.</b> ${E(why)}</p>` : ''}`;
 };
 const check = () => {
   if (!P || P.res) return; const ex = P.list[P.i], x = X[ex.t]; if (!x.check) return;
@@ -54,6 +55,7 @@ const check = () => {
   FT.ding(r.ok);
   if (first) { const a = P.sk[k] ||= [0, 0]; a[1] += 1; a[0] += r.spoken ? r.pc / 100 : r.ok ? 1 : 0; P.n++; }
   const wk = ex.wk || (typeof ex.w === 'string' ? ex.w : null); if (wk) P.words[wk] = P.words[wk] === 0 || !r.ok ? 0 : r.near || r.help ? 2 : P.words[wk] === 2 ? 2 : 1;
+  if (ex.ru && first) { const a = (P.ru ||= {})[ex.ru] ||= [0, 0]; a[1]++; if (r.ok) a[0]++; }
   if (r.ok) { gain(k, first ? 2 : 1); if (ex.err && FT.S.err[ex.err]) FT.put('err', ex.err, { ...FT.S.err[ex.err], ok: 1 }); }
   else {
     const line = r.full || r.answer; P.bad = [...P.bad.filter(b => b[0] !== line), [line, r.got || '', ex.t]].slice(-8);
@@ -82,7 +84,10 @@ const skip = () => { if (!P || P.res) return; const ex = P.list[P.i]; if (ex.t =
 const end = () => {
   const [a, n] = Object.values(P.sk).reduce((s, v) => [s[0] + v[0], s[1] + v[1]], [0, 0]); P.pc = n ? Math.round(a / n * 100) : null;
   for (const k in P.words) FT.review(k, P.words[k] === 0 ? 1 : P.words[k] === 2 ? 2 : 3);
-  if (P.kind === 'stop') { const was = FT.S.done[P.arg]; if (!was?.v) gain(P.k, 10); FT.put('done', P.arg, { v: 1, p: Math.max(P.pc ?? 50, was?.p ?? 0) }); }
+  for (const k in P.ru) { const x = P.ru[k][0] / P.ru[k][1]; FT.review('r_' + k, x === 1 ? 3 : x >= .6 ? 2 : 1); }
+  if (P.kind === 'base') { if (!FT.S.done['base-' + P.arg]?.v) gain('R', 5); FT.put('done', 'base-' + P.arg, { v: 1, p: P.pc ?? 50 }); }
+  if (P.part) { gain(P.k, 5); FT.put('done', P.arg + '.' + P.part, { v: 1, p: P.pc ?? 50 }); }
+  else if (P.kind === 'stop') { const was = FT.S.done[P.arg]; if (!was?.v) gain(P.k, 10); FT.put('done', P.arg, { v: 1, p: Math.max(P.pc ?? 50, was?.p ?? 0) }); }
   if (P.kind === 'sound') { if (!FT.S.done['snd-' + P.arg]?.v) gain('S', 5); FT.put('done', 'snd-' + P.arg, { v: 1 }); }
   if (P.kind === 'num' && P.pc >= 80) { const lv = +FT.setting('nums', 1); if (lv === P.arg && lv < 3) FT.put('set', 'nums', { v: lv + 1 }); }
   if (P.kind === 'test') FT.put('tests', 't' + Date.now(), { p: P.pc ?? 0, sk: Object.fromEntries(Object.entries(P.sk).map(([k, v]) => [k, Math.round(v[0] / v[1] * 100)])) });

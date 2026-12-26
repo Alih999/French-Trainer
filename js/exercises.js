@@ -44,12 +44,16 @@ const starter = ex => {
 const echo = (ex, val) => !!ex.q && /\bvous\b/i.test(ex.q) && /\bvous\b/i.test(val || '') && !/^\s*(oui|non)\b/i.test(val) && FT.compare(ex.q, val).pc >= 75;
 const openDone = st => !!(st.fix || st.self || st.seen);
 
+// One line of a rule table: French, how to read it, English, and its sound.
+const rowOf = x => { const p = words(x[0]).length < 4 && FT.pronText(x[0]); return `<div class="row1"><div><b lang="fr">${fr(x[0])}</b>${p ? `<span class="spelt">${E(p)}</span>` : ''}<span class="en">${E(x[1])}</span></div><button class="round sm" data-a="say" data-v="${E(x[0])}" aria-label="Play">${icon('sound')}</button></div>`; };
+
 const X = {
   rule: { free: 1, go: 'Got it', html: ex => `<p class="kick">${E(ex.title)}</p><p class="rule">${E(ex.text)}</p>${ex.ex ? `<div class="eg"><div><p lang="fr">${fr(ex.ex[0])}</p><p class="en">${E(ex.ex[1])}</p></div>${hear(ex.ex[0])}</div>` : ''}` },
+  tip: { free: 1, go: 'Got it', html: ex => `<p class="kick">${E(ex.title)}</p><h2>${E(ex.h)}</h2><p class="rule">${E(ex.text)}</p><div class="rows">${ex.rows.map(rowOf).join('')}</div>` },
   word: { free: 1, go: 'Got it', auto: ex => [ex.w[0]], html: (ex, st) => `<p class="kick">New word</p><div class="newword"><div class="top1">${pic(ex.w[0], 'xl')}<div class="hear">${hear(ex.w[0], 1, 1)}</div></div><p class="big" lang="fr">${E(ex.w[0])}</p>${FT.pron(ex.w[0])}<p class="mean">${E(ex.w[1])}</p></div><div id="hint">${hintBox(ex.w)}</div>${example(ex.w)}${FT.pronTips(ex.w[0])}${FT.ai && !FT.S.mem[FT.wkey(ex.w)]?.v ? `<button class="link" data-a="hint">${st.busy ? 'Thinking of one' : TRICKS[ex.w[0]] ? 'Give me another trick' : 'Give me a memory trick'}</button>` : ''}` },
   pick: { html: (ex, st, res) => `<h2>${E(ex.h)}</h2>${ex.pass ? `<div class="passage" lang="fr">${fr(ex.pass)}</div>` : ''}${ex.dlg ? mini() : ''}${ex.img ? `<div class="show">${pic(ex.img, 'xl')}</div>` : ''}${ex.fr ? `<div class="ask"><p lang="fr">${fr(ex.fr)}</p>${hear(ex.fr, ex.v)}</div>` : ''}${ex.say ? `<div class="hear mid">${hear(ex.say, ex.v, 1)}</div>` : ''}${options(ex, st, res)}`, auto: ex => ex.say ? [ex.say, ex.v] : null, ready: st => st.pick !== undefined, check: (ex, st) => ({ ok: st.pick === ex.a, answer: ex.o[ex.a], full: ex.full, got: ex.o[st.pick] }) },
   tiles: { html: (ex, st, res) => { const u = st.used || []; return `<h2>${ex.say ? 'Tap what you hear' : 'Say it in French'}</h2>${ex.say ? `<div class="hear mid">${hear(ex.fr, ex.v, 1)}</div>` : `<p class="src">${E(ex.en)}</p>`}<div class="slot" lang="fr" aria-label="Your sentence">${u.map((b, i) => `<button class="tile" data-a="untile" data-v="${i}" ${res ? 'disabled' : ''}>${E(ex.bank[b])}</button>`).join('')}</div><div class="bank" lang="fr">${ex.bank.map((b, i) => `<button class="tile" data-a="tile" data-v="${i}" ${u.includes(i) || res ? 'disabled' : ''} ${u.includes(i) ? 'data-out' : ''}>${E(b)}</button>`).join('')}</div>`; }, auto: ex => ex.say ? [ex.fr, ex.v] : null, ready: st => st.used?.length > 0, check: (ex, st) => { const got = (st.used || []).map(i => ex.bank[i]).join(' '); return { ok: same(got, words(ex.fr).join(' ')), answer: ex.fr, en: ex.en, got }; } },
-  gap: { html: (ex, st, res) => `<h2>${ex.o ? 'Choose the missing word' : 'Write the missing word'}</h2><p class="gapq" lang="fr">${gapText(ex.q, res ? E(ex.a.split('|')[0]) : st.pick !== undefined && ex.o ? E(ex.o[st.pick]) : '&nbsp;')}</p>${ex.o ? options({ ...ex, a: ex.oi, of: 1 }, st, res) : field(st, 'Missing word', res)}`, ready: (st, ex) => ex.o ? st.pick !== undefined : st.val?.trim(), check: (ex, st) => { const got = ex.o ? ex.o[st.pick] : st.val, all = ex.a.split('|'), full = plain(ex.q).replace(/_+(\s(?=[?!.,]))?/, (m, s) => all[0] + (s && /[?!]/.test(plain(ex.q).split(/_+/)[1]) ? s : '')).replace(/([’'])\s+/, '$1').replace(/\s+([.,])/g, '$1'); return { ok: all.some(a => nearly(a, got)), near: !all.some(a => same(a, got)), answer: all[0], full, got, wrongFull: plain(ex.q).replace(/_+/, got) }; } },
+  gap: { html: (ex, st, res) => `<h2>${ex.o ? 'Choose the missing word' : 'Write the missing word'}</h2><p class="gapq" lang="fr">${gapText(ex.q, res ? E(ex.a.split('|')[0]) : st.pick !== undefined && ex.o ? E(ex.o[st.pick]) : '&nbsp;')}</p>${ex.en ? `<p class="en mid">${E(ex.en)}</p>` : ''}${ex.o ? options({ ...ex, a: ex.oi, of: 1 }, st, res) : field(st, 'Missing word', res)}`, ready: (st, ex) => ex.o ? st.pick !== undefined : st.val?.trim(), check: (ex, st) => { const got = ex.o ? ex.o[st.pick] : st.val, all = ex.a.split('|'), full = plain(ex.q).replace(/_+(\s(?=[?!.,]))?/, (m, s) => all[0] + (s && /[?!]/.test(plain(ex.q).split(/_+/)[1]) ? s : '')).replace(/([’'])\s+/, '$1').replace(/\s+([.,])/g, '$1'); return { ok: all.some(a => nearly(a, got)), near: !all.some(a => same(a, got)), answer: all[0], full, got, wrongFull: plain(ex.q).replace(/_+/, got) }; } },
   // Recall: the English and the picture, and the French has to come from memory. Hints come one at a time.
   type: { give: 'I don’t know yet', html: (ex, st, res) => { const h = st.h ?? (ex.help || 0), trick = TRICKS[ex.w[0]]?.[0]; return `<h2>How do you say it in French?</h2><div class="show row">${pic(ex.w[0], 'lg')}<p class="src">${E(ex.w[1])}</p></div>${res ? '' : `<p class="sub">Look in your memory first. Say it or write it. A wrong try helps too.</p>`}${h ? `<p class="letters" lang="fr" aria-label="The first letters">${E(letters(ex.w[0]))}</p>` : ''}${h > 1 && trick && !res ? `<p class="note"><b>Memory trick.</b> ${E(trick)}</p>` : ''}${field(st, 'In French', res)}${res ? '' : `<div class="rowb">${FT.canHear ? `<button class="btn soft" data-a="saymic">${icon('S')} ${FT.listening ? 'Listening' : 'Say it'}</button>` : ''}${h < (trick ? 2 : 1) ? `<button class="btn soft" data-a="help">${h ? 'One more hint' : 'Give me a hint'}</button>` : ''}</div>${st.err ? `<p class="note bad">${E(st.err)}</p>` : ''}`}`; }, ready: st => st.val?.trim(), check: (ex, st) => ({ ...judge(ex.w, st.give ? '' : st.val, st.heard), help: (st.h ?? (ex.help || 0)) > 0, answer: ex.w[0], got: st.give ? '' : st.val }) },
   dict: { html: (ex, st, res) => `<h2>Write what you hear</h2><div class="hear mid">${hear(ex.fr, ex.v, 1)}</div>${field(st, 'What you hear', res)}`, auto: ex => [ex.fr, ex.v], ready: st => st.val?.trim(), check: (ex, st) => ({ ok: nearly(ex.fr, st.val), near: !same(ex.fr, st.val), answer: ex.fr, en: ex.en, got: st.val }) },
@@ -79,25 +83,27 @@ const pick = (w, kind) => {
 const canType = w => !/[…]/.test(w[0]);
 const tiles = (f, en, l, say, v) => { const t = words(f), used = new Set(t.map(key)), more = shuffle([...new Set([...l.gram.ex, ...l.speak.say].flatMap(x => words(x[0])))].filter(w => !used.has(key(w)))).slice(0, t.length > 6 ? 2 : 3); return { t: 'tiles', k: say ? 'L' : 'W', fr: f, en, say: say ? 1 : 0, v, bank: shuffle([...t, ...more]) }; };
 const quiz = (qs, extra, k) => qs.map(q => { const o = shuffle(q[1]); return { t: 'pick', k, h: q[0], o, a: o.indexOf(q[1][q[2]]), of: /[éèàç’]|^(Un|Le|La|Il|On)\b/.test(q[1].join(' ')) ? 1 : 0, ...extra }; });
-const gapPick = (d, l) => { const a = d[1].split('|')[0], o = shuffle([a, ...shuffle([...new Set(l.drill.map(x => x[1].split('|')[0]))].filter(x => bare(x) !== bare(a))).slice(0, 2)]); return { t: 'gap', k: 'R', q: d[0], a: d[1], o, oi: o.indexOf(a) }; };
+const gapPick = (d, l) => { const a = d[1].split('|')[0], o = shuffle([a, ...shuffle([...new Set(l.drill.map(x => x[1].split('|')[0]))].filter(x => bare(x) !== bare(a))).slice(0, 2)]); return { t: 'gap', k: 'R', q: d[0], a: d[1], en: d[2], o, oi: o.indexOf(a) }; };
 // From English to French, from memory. Long phrases are built from word tiles.
 const recall = (w, l, help) => l && !w[0].includes(',') && words(plain(w[0])).length > 3 ? tiles(plain(w[0]), w[1], l) : { t: 'type', k: 'W', w, wk: FT.wkey(w), ...(help ? { help: 1 } : {}) };
 const pairsOf = ws => ({ t: 'pairs', k: 'R', p: ws.map(w => [plain(w[0]), w[1]]), l: shuffle(ws.map((_, i) => i)), r: shuffle(ws.map((_, i) => i)) });
 const short = (a, n) => a.filter(x => words(x[0]).length > 1 && words(x[0]).length <= n);
 const BUILD = {
-  learn: l => {
-    const v = l.vocab, n = Math.ceil(v.length / 3), chunk = [v.slice(0, n), v.slice(n, 2 * n), v.slice(2 * n)], kinds = ['see', 'pic', 'hear'];
-    // Meet the words, recognise half of them, do something else, then find every one of them from memory.
-    const teach = (c, j) => [...c.map(w => ({ t: 'word', w })), ...shuffle(c).slice(0, Math.ceil(c.length / 2)).map((w, i) => pick(w, kinds[(i + j) % 3]))], back = c => shuffle(c).map(w => recall(w, l));
-    const rules = l.gram.p.map((text, i) => ({ t: 'rule', title: l.gram.t, text, ex: l.gram.ex[i] })), ex = shuffle(short(l.gram.ex, 9));
-    return [...teach(chunk[0], 0), ...rules.slice(0, 2), ...ex.slice(0, 1).map(x => tiles(x[0], x[1], l)), ...back(chunk[0]), ...rules.slice(2), gapPick(l.drill[0], l), ...teach(chunk[1], 1), gapPick(l.drill[1], l), ...ex.slice(1, 2).map(x => tiles(x[0], x[1], l)), ...back(chunk[1]), ...teach(chunk[2], 2), gapPick(l.drill[2], l), ...back(chunk[2])];
+  // One part of a Learn stop: the rule with an example, then about five words, then all of them from memory. Without n, every part.
+  learn: (l, n) => {
+    const of = FT.parts(l); if (!n) return Array.from({ length: of }, (_, i) => BUILD.learn(l, i + 1)).flat();
+    const kinds = ['see', 'pic', 'hear'], ws = FT.slice(l.vocab, n, of), old = shuffle(l.vocab.slice(0, l.vocab.indexOf(ws[0]))).slice(0, 3);
+    const rules = FT.slice(l.gram.p.map((text, i) => ({ t: 'rule', title: l.gram.t, text, ex: l.gram.ex[i] })), n, of), ex = rules.map(x => x.ex).filter(x => x && short([x], 9).length)[0], d = i => l.drill[i] ? [gapPick(l.drill[i], l)] : [];
+    return [...rules, ...(ex ? [tiles(ex[0], ex[1], l)] : []), ...d(n - 1), ...old.map(w => recall(w, l)), ...ws.map(w => ({ t: 'word', w })), ...shuffle(ws).slice(0, 3).map((w, i) => pick(w, kinds[(i + n) % 3])), ...d(n + of - 1), ...shuffle(ws).map(w => recall(w, l))];
   },
+  // A Learn stop that is finished: the rules once more, then the words from memory.
+  again: l => [...l.gram.p.map((text, i) => ({ t: 'rule', title: l.gram.t, text, ex: l.gram.ex[i] })), ...l.drill.slice(0, 3).map(d => gapPick(d, l)), ...shuffle(l.vocab).map(w => recall(w, l))],
   listen: l => {
     const two = l.dlg.map(d => [d[1], d[2], MALE.has(d[0]) ? 2 : 1]), s = shuffle(short(two, 7));
     return [{ t: 'dlg', hide: 1, lines: l.dlg }, ...quiz(l.lq, { dlg: 1 }, 'L'), ...s.slice(0, 3).map(x => tiles(x[0], x[1], l, 1, x[2])), { t: 'dlg', lines: l.dlg }, ...s.slice(3, 4).map(x => ({ t: 'dict', k: 'L', fr: x[0], en: x[1], v: x[2] })), ...shuffle(l.vocab).slice(0, 2).map(w => pick(w, 'hear'))];
   },
   read: l => [{ t: 'passage', title: l.read.t, fr: l.read.fr }, ...quiz(l.read.q, { pass: l.read.fr }, 'R'), gapPick(l.drill[3], l), gapPick(l.drill[4], l), ...shuffle(l.vocab).slice(0, 3).map(w => pick(w, 'see'))],
-  write: l => [...l.drill.map(d => ({ t: 'gap', k: 'W', q: d[0], a: d[1] })), ...shuffle(short([...l.speak.say, ...l.gram.ex], 9)).slice(0, 2).map(x => tiles(x[0], x[1], l)), { t: 'open', k: 'W', kind: 'writing', task: l.write.task, model: l.write.model }],
+  write: l => [...l.drill.map(d => ({ t: 'gap', k: 'W', q: d[0], a: d[1], en: d[2] })), ...shuffle(short([...l.speak.say, ...l.gram.ex], 9)).slice(0, 2).map(x => tiles(x[0], x[1], l)), { t: 'open', k: 'W', kind: 'writing', task: l.write.task, model: l.write.model }],
   speak: l => { const m = l.speak.model.split('\n'); return [...[...l.speak.say, ...shuffle(l.gram.ex).slice(0, 2)].map(x => ({ t: 'say', k: 'S', fr: x[0], en: x[1] })), ...l.speak.ask.map((q, i) => ({ t: 'open', k: 'S', kind: 'speaking', q: q[0], task: q[1], model: m.length === l.speak.ask.length ? m[i] : l.speak.model }))]; }
 };
 const wordsFor = (n = 12) => {
@@ -106,6 +112,23 @@ const wordsFor = (n = 12) => {
   const q = old.map((c, i) => i % 4 === 3 || !canType(c.w) ? pick(c.w, 'hear') : recall(c.w, null, FT.strength(c.k) < 2));
   return [...q.slice(0, 4), ...nw.flatMap(c => [{ t: 'word', w: c.w }, pick(c.w, 'see')]), ...q.slice(4), ...shuffle(nw).map(c => recall(c.w))];
 };
+// The basics. Each question knows its rule (ru), so the rule's own review date follows the answers.
+const L0 = { gram: { ex: BASICS.flatMap(b => b.cards.flatMap(c => c[2])).filter(x => words(x[0]).length > 2) }, speak: { say: [] } };
+const ALL = [...BASICS.flatMap(b => b.cards.flatMap(c => c[2])), ...LESSONS.flatMap(l => [...l.gram.ex, ...l.vocab, ...l.drill.map(d => [X.gap.check({ q: d[0], a: d[1] }, { val: '' }).full, d[2]])])];
+const ask = (b, q) => {
+  const [, kind, a, x, ...r] = q, ru = b.id, mix = (o, y) => { const m = shuffle(o); return { o: m, a: m.indexOf(y) }; };
+  if (kind === 'read') return { t: 'pick', k: 'R', ru, h: `How do you read “${a}”?`, ...mix([x, ...r], x), full: a };
+  if (kind === 'ask') return { t: 'pick', k: 'R', ru, h: a, ...mix(x, x[0]), of: x.some(o => FT.hasClip(o)) ? 1 : 0, full: r[0] };
+  if (kind === 'gap') { const m = mix([x, ...r], x); const f = X.gap.check({ q: a, a: x }, { val: '' }).full; return { t: 'gap', k: 'W', ru, q: a, a: x, en: ALL.find(y => same(y[0], f))?.[1], o: m.o, oi: m.a }; }
+  if (kind === 'tiles') return { ...tiles(a, x, L0), ru };
+  if (kind === 'type') return { t: 'type', k: 'W', ru, w: [a, x] };
+  return { ...ear(a, 1)[0], ru };
+};
+const cardsOf = b => b.cards.map(c => ({ t: 'tip', title: b.t, h: c[0], text: c[1], rows: c[2] }));
+// A step: each card followed by its questions, then two questions from earlier steps.
+const base = id => { const b = BASICS.find(x => x.id === id), old = shuffle(BASICS.filter(x => x !== b && FT.baseDone(x))).slice(0, 2); return [...cardsOf(b).flatMap((c, i) => [c, ...b.q.filter(q => q[0] === i).map(q => ask(b, q))]), ...old.map(x => ask(x, shuffle(x.q)[0]))]; };
+// Rule review: the rules that are due, or the weakest ones. Three questions each, mixed.
+const rulesFor = () => { const d = FT.rulesDue(), l = (d.length ? d : BASICS.filter(FT.baseDone)).sort((a, b) => (FT.card('r_' + a.id)?.due || 0) - (FT.card('r_' + b.id)?.due || 0)).slice(0, 4); return shuffle(l.flatMap(b => shuffle(b.q).slice(0, 3).map(q => ask(b, q)))); };
 const NUM = [[0, 20, 'Tap to hear them. Learn 0 to 10 first, then the rest.'], [20, 69, 'Twenty to sixty-nine is regular: vingt, trente, quarante, cinquante, soixante, plus a unit. Only “et un” changes.'], [70, 100, '70 is soixante-dix (60 + 10), 80 is quatre-vingts (4 × 20), 90 is quatre-vingt-dix (4 × 20 + 10). Then count on: 71 is soixante et onze.']];
 const numbers = lv => { const [a, b, tip] = NUM[lv - 1], from = lv === 1 ? 0 : lv === 2 ? 11 : 61; return [{ t: 'numbers', a, b, tip }, ...shuffle(Array.from({ length: b - from + 1 }, (_, i) => from + i)).slice(0, 10).map(n => ({ t: 'num', k: 'L', n }))]; };
 const ear = (g, n = 8) => { const done = SOUNDS.filter(x => FT.S.done['snd-' + x.id]?.v).map(x => x.id), pool = g ? PAIRS.filter(p => p.id === g) : PAIRS.filter(p => p.id === 'y-u' || p.id.split('-').some(x => done.includes(x))); return Array.from({ length: n }, () => { const P = pool[Math.floor(Math.random() * pool.length)], p = P.p[Math.floor(Math.random() * P.p.length)]; return { t: 'ear', k: 'L', g: P.id, p, a: Math.random() < .5 ? 0 : 1, v: Math.random() < .5 ? 1 : 2 }; }); };
@@ -115,7 +138,7 @@ const fixes = () => FT.errors().slice(0, 8).map(e => { const t = words(e.right);
 const checkpoint = () => {
   const L = FT.lessons().filter(l => FT.done(l, 'learn')), P = L.length ? L.slice(-6) : [LESSONS[0]], from = f => shuffle(P.flatMap(f));
   const lq = from(l => quiz(l.read.q, { pass: l.read.fr }, 'R')).slice(0, 3), ls = from(l => quiz(l.lq, { dlg: 1, lines: l.dlg }, 'L')).slice(0, 2);
-  return [...from(l => short(l.dlg.map(d => [d[1], d[2], MALE.has(d[0]) ? 2 : 1]), 7).map(x => ({ t: 'dict', k: 'L', fr: x[0], en: x[1], v: x[2] }))).slice(0, 3), ...ls, ...lq, ...from(l => l.drill.map(d => ({ t: 'gap', k: 'W', q: d[0], a: d[1] }))).slice(0, 4), ...from(l => short(l.speak.say, 9).map(x => tiles(x[0], x[1], l))).slice(0, 1), ...(FT.canHear ? from(l => l.speak.say.map(x => ({ t: 'say', k: 'S', fr: x[0], en: x[1] }))).slice(0, 3) : [])];
+  return [...from(l => short(l.dlg.map(d => [d[1], d[2], MALE.has(d[0]) ? 2 : 1]), 7).map(x => ({ t: 'dict', k: 'L', fr: x[0], en: x[1], v: x[2] }))).slice(0, 3), ...ls, ...lq, ...from(l => l.drill.map(d => ({ t: 'gap', k: 'W', q: d[0], a: d[1], en: d[2] }))).slice(0, 4), ...from(l => short(l.speak.say, 9).map(x => tiles(x[0], x[1], l))).slice(0, 1), ...(FT.canHear ? from(l => l.speak.say.map(x => ({ t: 'say', k: 'S', fr: x[0], en: x[1] }))).slice(0, 3) : [])];
 };
-FT.add({ X, BUILD, wordsFor, numbers, ear, sound, fixes, checkpoint, pairFor, fr, hear, hintBox, choice, starter, echo, judge, letters, wordsOf: words, bubbles });
+FT.add({ X, BUILD, wordsFor, numbers, ear, sound, base, rulesFor, rowOf, fixes, checkpoint, pairFor, fr, hear, hintBox, choice, starter, echo, judge, letters, wordsOf: words, bubbles });
 }
