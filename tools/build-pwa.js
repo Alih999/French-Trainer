@@ -7,7 +7,7 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 const all = walk(out).map(f => path.relative(out, f).split(path.sep).join('/')), hash = fs => { const h = crypto.createHash('sha1'); fs.forEach(f => h.update(f)); return h.digest('hex').slice(0, 10); };
 // ADDED: packs that came later. They are left out of the cache name, so a phone keeps the audio it saved and fetches only the new files.
 const audio = all.filter(f => /^(voice|bus)\//.test(f)), shell = all.filter(f => !audio.includes(f) && !/\.txt$/.test(f));
-const read = f => fs.readFileSync(path.join(out, f)), ADDED = /^voice\/x1-/, AUDIO = 'fr-audio-' + hash(audio.filter(f => !ADDED.test(f)).map(read)), MB = audio.reduce((a, f) => a + read(f).length, 0) / 1e6;
+const read = f => fs.readFileSync(path.join(out, f)), ADDED = /^voice\/x\d+-/, AUDIO = 'fr-audio-' + hash(audio.filter(f => !ADDED.test(f)).map(read)), MB = audio.reduce((a, f) => a + read(f).length, 0) / 1e6;
 const html = fs.readFileSync(at('index.html'), 'utf8').replace('<!--pwa-->', `<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">\n<script>window.PWA = 1; window.AUDIO_CACHE = '${AUDIO}'; window.AUDIO_MB = ${MB.toFixed(1)};</script>`);
 if (!html.includes('PWA = 1')) throw new Error('index.html lost its <!--pwa--> mark');
 fs.writeFileSync(path.join(out, 'index.html'), html);

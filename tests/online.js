@@ -28,7 +28,7 @@ const { chromium } = require('playwright'), assert = require('assert'), url = pr
   await q.click('#nav [data-v=me]'); await q.fill('#code', Buffer.from(JSON.stringify({ done: { 'd2-learn': { v: 1, t: 9 } } })).toString('base64')); await q.click('[data-a=paste]'); await q.waitForTimeout(200); assert.ok(await q.evaluate(() => FT.S.done['d2-learn']?.v === 1), 'old code');
   await q.fill('#code', 'rubbish'); await q.click('[data-a=paste]'); await q.waitForTimeout(100); assert.ok((await q.textContent('#cm')).includes('not complete'));
   // resume after a reload
-  await q.evaluate(() => { FT.start('stop', 'd3-learn', FT.BUILD.learn(LESSONS[2]), { title: 'Learn: age', k: 'R' }); FT.player.next(); FT.player.next(); }); await q.reload(); await q.waitForTimeout(200); await q.click('[data-a=resume]'); assert.equal(await q.evaluate(() => FT.player.p.i), 2);
+  await q.evaluate(() => { FT.start('stop', 'd3-learn', FT.BUILD.learn(LESSONS[2]), { title: 'Learn: age', k: 'R' }); FT.player.p.i = 2; FT.player.keep(); }); await q.reload(); await q.waitForTimeout(200); await q.click('[data-a=resume]'); assert.equal(await q.evaluate(() => FT.player.p.i), 2);
   // Start goes on from the same place, even after another session; Start again begins at the first card
   const P = (f, a) => q.evaluate(f, a), start = '.plan [data-a=task].start';
   await q.click('[data-a=quit]'); await P(() => { localStorage.removeItem('frtrainer-session'); FT.U.v = 'today'; FT.draw(1); });

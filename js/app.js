@@ -4,7 +4,7 @@ const { E, V, icon, setting, put } = FT, $ = s => document.querySelector(s), roo
 const HOME = 'https://alih999.github.io/French-Trainer/';
 const U = FT.U = { v: 'today', arg: '', place: '', plans: {}, mode: '', scene: '', chat: [], busy: 0, live: '', err: '', draft: '', find: '', exam: 0 };
 const TABS = [['today', 'Today'], ['learn', 'Learn'], ['practise', 'Practise'], ['tutor', 'Tutor'], ['me', 'Me']];
-const PARENT = { lesson: 'learn', book: 'learn', sounds: 'practise', words: 'practise', listen: 'practise', exam: 'practise' };
+const PARENT = { lesson: 'learn', book: 'learn', sounds: 'practise', words: 'practise', listen: 'practise', exam: 'practise', rules: 'learn' };
 
 /* ---------- drawing ---------- */
 const draw = top => {
@@ -31,8 +31,15 @@ const run = (v, fresh) => {
   if (a === 'mode') { openMode(arg); return go('tutor'); }
   const o = { id }, open = !$('#player').hidden; let ok = !fresh && FT.resume(v, id);
   if (ok) { if (!open) trail(); return; }
-  if (a === 'stop') { const i = arg.lastIndexOf('-'), l = FT.lesson(arg.slice(0, i)), s = FT.STEPS.find(x => x[0] === arg.slice(i + 1)); if (l && s) ok = FT.start('stop', arg, FT.BUILD[s[0]](l), { ...o, title: s[1] + ': ' + l.title, k: s[2] }); }
+  if (a === 'stop') { const i = arg.lastIndexOf('-'), l = FT.lesson(arg.slice(0, i)), s = FT.STEPS.find(x => x[0] === arg.slice(i + 1)); if (l && s) {
+      const of = FT.parts(l), n = s[0] === 'learn' && !FT.done(l, 'learn') ? FT.part(l) : 0;
+      ok = FT.start('stop', arg, n ? FT.BUILD.learn(l, n) : FT.BUILD[s[0] === 'learn' ? 'again' : s[0]](l), { ...o, title: s[1] + ': ' + l.title + (n && of > 1 ? `, part ${n} of ${of}` : ''), k: s[2], ...(n && n < of ? { part: n } : {}) });
+    } }
+  if (a === 'base') { const b = BASICS.find(x => x.id === arg); if (b) ok = FT.start('base', arg, FT.base(arg), { ...o, title: b.t, k: 'R' }); }
+  if (a === 'rules') ok = FT.start('rules', '', FT.rulesFor(), { ...o, title: 'Rule review', k: 'R' });
   if (a === 'words') ok = FT.start('words', '', FT.wordsFor(), { ...o, title: 'Word review', k: 'R' });
+  // A tired day: the most useful five minutes, whatever is waiting.
+  if (a === 'low') { if (FT.due().length) ok = FT.start('words', '', FT.wordsFor(6), { ...o, title: 'Word review', k: 'R' }); else { const b = FT.nextBase(); return run(FT.rulesDue().length ? 'rules' : b ? 'base:' + b.id : 'ear', fresh); } }
   if (a === 'num') { const n = +setting('nums', 1); ok = FT.start('num', n, FT.numbers(n), { ...o, title: 'Numbers by ear', k: 'L' }); }
   if (a === 'ear') ok = FT.start('ear', arg, FT.ear(arg, 10), { ...o, title: 'Ear training', k: 'L' });
   if (a === 'sound') { const x = SOUNDS.find(s => s.id === arg); if (x) ok = FT.start('sound', arg, FT.sound(arg), { ...o, title: 'Sound: ' + x.sp, k: 'S' }); }
@@ -91,12 +98,13 @@ const saveAudio = async list => {
   } catch { offText('This browser cannot save the audio.'); }
   O.busy = 0;
 };
-const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
+const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', 'x2-rules', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
 
 /* ---------- the word card: tap any French word ---------- */
+const meaning = w => GLOSS[w] || GLOSS[w.replace(/^(?:qu|[ldjnsmtc])'/, '')] || '';
 const word = (w, x) => {
   const p = $('#pop'), v = FT.vocabAll().find(q => FT.key(FT.plain(q[0])).split(/,\s*|\s+/).filter(s => !/^(un|une|le|la|les|des|du|de)$/.test(s)).join(' ') === w || FT.key(q[0]) === w), ipa = window.IPA?.[w];
-  FT.say(w); p.hidden = false; p.innerHTML = `<div><b lang="fr">${E(w)}</b>${ipa ? `<span class="spelt">${E(FT.spellIpa(ipa))}</span> <span class="ipa">/${E(ipa)}/</span>` : ''}<p id="pm">${v ? E(v[1]) : ''}</p></div><button class="round sm" data-a="say" data-v="${E(w)}" aria-label="Play">${icon('sound')}</button><button class="pill" data-a="spell" data-v="${E(w)}">Spell</button>${!v && FT.ai ? `<button class="pill" data-a="mean" data-v="${E(w)}">Meaning</button>` : ''}<button class="round sm ghost" data-a="popx" aria-label="Close">${icon('x')}</button>`;
+  FT.say(w); p.hidden = false; p.innerHTML = `<div><b lang="fr">${E(w)}</b>${ipa ? `<span class="spelt">${E(FT.spellIpa(ipa))}</span> <span class="ipa">/${E(ipa)}/</span>` : ''}<p id="pm">${E(meaning(w) || v?.[1] || '')}</p></div><button class="round sm" data-a="say" data-v="${E(w)}" aria-label="Play">${icon('sound')}</button><button class="pill" data-a="spell" data-v="${E(w)}">Spell</button>${!v && !meaning(w) && FT.ai ? `<button class="pill" data-a="mean" data-v="${E(w)}">Meaning</button>` : ''}<button class="round sm ghost" data-a="popx" aria-label="Close">${icon('x')}</button>`;
   document.querySelectorAll('.w.on').forEach(q => q.classList.remove('on')); x?.classList.add('on');
 };
 
@@ -111,16 +119,18 @@ const A = {
   mean: async (v, b) => { b.disabled = true; const m = $('#pm'); m.textContent = 'Asking Claude'; try { const r = await FT.ai.json(`Give the English meaning of the French word "${v}" for a beginner, in at most 8 words. If it is a verb form, name the infinitive. Return JSON only: {"en":""}`); m.textContent = String(r?.en || '').slice(0, 120); } catch (e) { m.textContent = FT.oops(e); } },
   // in a session
   acc: v => { const a = $('#ans'); if (!a || a.disabled) return; const s = a.selectionStart ?? a.value.length; a.setRangeText(v, s, a.selectionEnd ?? s, 'end'); a.focus(); a.dispatchEvent(new Event('input', { bubbles: true })); },
-  pick: v => { if (P().res) return; st().pick = +v; ex().t === 'ear' ? FT.player.check() : show(); },
+  pick: v => { if (P().res) return; const e = ex(); st().pick = +v; if (e.t === 'ear') return FT.player.check(); show(); const f = (e.of || e.t === 'gap') && !e.say && FT.choice(e, +v); if (f) FT.say(f); },
   tile: v => { (st().used ||= []).push(+v); if (!ex().say) { const w = ex().bank[v]; if (FT.hasClip(w)) FT.say(w); } show(); }, untile: v => { st().used.splice(+v, 1); show(); },
   pl: v => pair('l', +v), pr: v => pair('r', +v), num: (v, b) => FT.sayNumber(+v, +b.dataset.r || 0), both: () => { const e = ex(); FT.playList(e.p.map(w => [w, { v: e.v }, 500])); },
   dlg: () => dlg(1), dlgslow: () => dlg(.75),
   hint: async () => { const e = ex(), s = st(); if (s.busy) return; s.busy = 1; show(); try { const h = await FT.hint(e.w); if (h) put('mem', FT.wkey(e.w), { v: h }); } catch (x) { toast(FT.oops(x)); } s.busy = 0; if (ex() === e) show(); },
+  help: () => { const s = st(); s.h = (s.h ?? (ex().help || 0)) + 1; show(); }, give: () => { st().give = 1; FT.hush(); FT.player.check(); },
+  saymic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const a = $('#ans'); if (a && ex() === e) a.value = t; }, end: (t, w) => { if (ex() !== e || P().res) return; if (t) s.val = s.heard = t; else s.err = why(w); show(); } }); if (ex() === e) show(); },
   mic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const l = $('#live'); if (l) l.textContent = t; }, end: (t, w) => { if (ex() !== e || P().res) return; if (t) { s.heard = t; FT.player.check(); } else { s.err = why(w); show(); } } }); if (ex() === e && !P().res) show(); },
-  talk: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(), was = s.val ? s.val + ' ' : ''; s.err = ''; FT.listen({ long: 1, max: 60000, live: t => { const a = $('#ans'); if (a) a.value = was + t; }, end: (t, w) => { if (ex() !== e) return; if (t) s.val = was + t; else s.err = why(w); FT.player.keep(); show(); } }); if (ex() === e) show(); },
+  talk: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(), was = s.val && !FT.echo(e, s.val) ? s.val + ' ' : ''; s.err = ''; FT.listen({ long: 1, max: 60000, live: t => { const a = $('#ans'); if (a) a.value = was + t; }, end: (t, w) => { if (ex() !== e) return; if (t) s.val = was + t; else s.err = why(w); FT.player.keep(); show(); } }); if (ex() === e) show(); },
   rec: () => { const e = ex(); FT.record(show, async b => { if (ex() !== e) return; if (!b) { st().err = why('denied'); toast(st().err); return show(); } show(); await FT.say(e.fr); if (ex() === e) FT.playBlob(b, 1); }); },
   correct: async () => { const e = ex(), s = st(); if (!s.val?.trim()) { s.err = 'Write or say something first.'; return show(); } s.busy = 1; s.err = ''; show(); try { s.fix = await FT.correct(e.kind, (e.q ? e.q + ' ' : '') + e.task, s.val); } catch (x) { s.err = FT.oops(x); } s.busy = 0; if (ex() === e) { FT.player.keep(); show(); } },
-  model: () => { st().model = !st().model; show(); }, self: v => { st().self = +v; show(); }, mv: v => { const x = SOUNDS.find(s => s.id === ex().id); FT.mouth(x.from?.m || {}); setTimeout(() => FT.moveMouth(x.m, v === 'slow' ? 2800 : 900), 250); },
+  model: () => { const s = st(); s.model = !s.model; s.seen = 1; show(); if (s.model) $('.model')?.scrollIntoView({ block: 'center' }); }, self: v => { st().self = +v; show(); }, mv: v => { const x = SOUNDS.find(s => s.id === ex().id); FT.mouth(x.from?.m || {}); setTimeout(() => FT.moveMouth(x.m, v === 'slow' ? 2800 : 900), 250); },
   skip: () => FT.player.skip(), retry: () => { P().res = null; P().st = {}; ex().again = 1; show(); }, next: () => FT.player.next(), quit: () => FT.leave(), leave: () => FT.leave(),
   // audio
   track: v => { playTrack(v); draw(1); }, tplay: () => { const t = FT.track; if (FT.T.i < 0) return playTrack(FT.current().own ? 'd1' : FT.current().id); FT.stop(); t.paused ? t.play().catch(() => {}) : t.pause(); }, tstep: v => FT.loadTrack(FT.T.i + +v, 1), tseek: v => { FT.track.currentTime = Math.max(0, FT.track.currentTime + +v); },
@@ -136,9 +146,11 @@ const A = {
   examtab: v => { U.exam = +v; draw(); },
   // me
   report: () => copyText(FT.report(), $('#rpm')), copy: async () => copyText(await pack(), $('#cm')), bridge: async () => copyText(await pack(), $('#brm')),
+  syncon: async (v, b) => { const x = $('#ghk'); b.disabled = true; $('#syn').textContent = 'Checking the key'; const e = await FT.sync.connect(x.value); if (e) { $('#syn').textContent = e; b.disabled = false; } else { draw(); toast('Connected. Your progress now saves online.'); } },
+  syncoff: () => { FT.sync.forget(); draw(); }, syncnow: () => FT.sync.now(1),
   link: async () => { const u = HOME + '#sync=' + await pack(); $('#lnk').innerHTML = `<p class="sub">Tap it on the phone that has the app. If you are on a computer, copy the code instead.</p><div class="rowb"><a class="btn main" target="_blank" rel="noopener" href="${E(u)}">Open the phone app with my progress</a></div>`; },
   paste: async () => { try { await take($('#code').value); draw(); $('#cm').textContent = 'Progress added.'; } catch { $('#cm').textContent = 'That code is not complete. Copy it again from the other version.'; } },
-  goal: v => set('goal', +v), spd: v => set('speed', +v), auto: v => set('auto', +v), fx: v => set('fx', +v), voice: v => { set('voice', v); FT.say(LESSONS[0].dlg[0][1]); }, theme: v => set('theme', v)
+  months: v => set('months', +v), other: v => { FT.touch({ m: (FT.day().m || 0) + +v }); toast(v + ' minutes added to this week.'); draw(); }, spd: v => set('speed', +v), auto: v => set('auto', +v), fx: v => set('fx', +v), voice: v => { set('voice', v); FT.say(LESSONS[0].dlg[0][1]); }, theme: v => set('theme', v)
 };
 const pair = (side, v) => {
   const s = st(), e = ex(); s.bad = null; s[side] = s[side] === v ? undefined : v; if (side === 'l' && s.l !== undefined) FT.say(e.p[v][0]);
@@ -186,6 +198,7 @@ if (FT.inClaude) {
     FT.onSave(push); addEventListener('pagehide', push);
   }).catch(() => {});
 } else if (location.protocol.startsWith('http')) {
+  FT.sync.start(ch => { theme(); if (ch && $('#player').hidden && !document.activeElement?.matches('input,textarea,select')) draw(); });
   if ('serviceWorker' in navigator && window.PWA) navigator.serviceWorker.register('sw.js').then(() => setTimeout(fill, 4000)).catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
 }

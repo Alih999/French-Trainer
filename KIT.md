@@ -13,6 +13,15 @@ For Claude, or anyone who edits the app.
 7. Run `node --test tests/data.test.js`. It says what is missing.
 8. `node tools/build-pwa.js` builds the phone app. The online artifact takes the same files without `pwa/`, `tests/` and `tools/`; keep its capabilities: db, sample, tts, dictation.
 
+## Rules, parts and pace
+
+- `js/data/basics.js` holds the 11 rule steps. `before` says which lesson needs the rule. Each question names the card it belongs to. Rules come back for review through the word scheduler, under `r_<id>`.
+- In a lesson, example number n must show rule number n. The Learn stop cuts the words into parts of at most five and saves each part as `d2-learn.1`.
+- A drill has three parts: the sentence, the answer, and its English.
+- Every word of the course needs a line in `js/data/gloss.js`: it is what a tap on the word shows.
+- New recordings go into a new pack with `tools/add-pack.py`, so phones keep the audio they have.
+- `newLimit` in `js/core.js` sets the new words a day (5, 8, then 10; none while more than 25 words wait). `weekGoal` sets the hours a week.
+
 ## Recordings
 
 `node tools/voice-list.js > list.json` lists every text. What worked best, checked with Whisper small:
@@ -26,3 +35,7 @@ For Claude, or anyone who edits the app.
 `tools/pack-audio.py` trims and levels the clips, joins them into `voice/`, writes `js/data/voice-index.js`, and with `--bus` builds the tracks. To replace one clip, the whole pack has to be written again, because the index holds byte positions.
 
 The clips for sound pairs, letters and the words of lessons 1 to 7 were hand-picked for version 1. They live in the `snd`, `words` and `d1` to `d7` packs: cut them out of the packs again with the index if you rebuild.
+
+## Saving the phone's progress online
+
+`js/sync.js` runs only in the phone app. It writes `progress/app.json` in the owner's private journal: `saved` (time), `report` (text for a teacher) and `data` (the same object as `FT.S`). The owner makes a GitHub key for that one repository and pastes it under Me. The key lives in that phone's browser only: never put one in this repository, in a progress code or in a chat. The online version cannot reach GitHub: to join the two, merge `data` with its database document `progress/main`.
