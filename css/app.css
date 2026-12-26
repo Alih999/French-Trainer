@@ -210,3 +210,5 @@ section.lvl { display: flex; justify-content: space-between; align-items: center
 .ptip { text-align: center; } .ptip span { display: block; } .ptip b { color: var(--ink); } #pop .spelt { font-weight: 650; } .row1 .spelt { display: block; font-size: .95rem; line-height: 1.35; font-weight: 600; }
 #hint .note, #hint + .eg { padding: 12px 14px; }
 .back { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--soft); font-size: .95rem; }
+.opt small { display: block; font-size: .95rem; font-weight: 500; opacity: .85; } .opt > .i { margin-left: auto; width: 22px; height: 22px; flex: none; }
+.again1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 1.1rem; } .again1 b { min-width: 0; } .pfoot .again1 { margin-bottom: 10px; } .pfoot .round.sm { background: #0002; color: inherit; }

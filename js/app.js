@@ -111,7 +111,7 @@ const A = {
   mean: async (v, b) => { b.disabled = true; const m = $('#pm'); m.textContent = 'Asking Claude'; try { const r = await FT.ai.json(`Give the English meaning of the French word "${v}" for a beginner, in at most 8 words. If it is a verb form, name the infinitive. Return JSON only: {"en":""}`); m.textContent = String(r?.en || '').slice(0, 120); } catch (e) { m.textContent = FT.oops(e); } },
   // in a session
   acc: v => { const a = $('#ans'); if (!a || a.disabled) return; const s = a.selectionStart ?? a.value.length; a.setRangeText(v, s, a.selectionEnd ?? s, 'end'); a.focus(); a.dispatchEvent(new Event('input', { bubbles: true })); },
-  pick: v => { if (P().res) return; st().pick = +v; ex().t === 'ear' ? FT.player.check() : show(); },
+  pick: v => { if (P().res) return; const e = ex(); st().pick = +v; if (e.t === 'ear') return FT.player.check(); show(); const f = (e.of || e.t === 'gap') && !e.say && FT.choice(e, +v); if (f) FT.say(f); },
   tile: v => { (st().used ||= []).push(+v); if (!ex().say) { const w = ex().bank[v]; if (FT.hasClip(w)) FT.say(w); } show(); }, untile: v => { st().used.splice(+v, 1); show(); },
   pl: v => pair('l', +v), pr: v => pair('r', +v), num: (v, b) => FT.sayNumber(+v, +b.dataset.r || 0), both: () => { const e = ex(); FT.playList(e.p.map(w => [w, { v: e.v }, 500])); },
   dlg: () => dlg(1), dlgslow: () => dlg(.75),
@@ -136,6 +136,8 @@ const A = {
   examtab: v => { U.exam = +v; draw(); },
   // me
   report: () => copyText(FT.report(), $('#rpm')), copy: async () => copyText(await pack(), $('#cm')), bridge: async () => copyText(await pack(), $('#brm')),
+  syncon: async (v, b) => { const x = $('#ghk'); b.disabled = true; $('#syn').textContent = 'Checking the key'; const e = await FT.sync.connect(x.value); if (e) { $('#syn').textContent = e; b.disabled = false; } else { draw(); toast('Connected. Your progress now saves online.'); } },
+  syncoff: () => { FT.sync.forget(); draw(); }, syncnow: () => FT.sync.now(1),
   link: async () => { const u = HOME + '#sync=' + await pack(); $('#lnk').innerHTML = `<p class="sub">Tap it on the phone that has the app. If you are on a computer, copy the code instead.</p><div class="rowb"><a class="btn main" target="_blank" rel="noopener" href="${E(u)}">Open the phone app with my progress</a></div>`; },
   paste: async () => { try { await take($('#code').value); draw(); $('#cm').textContent = 'Progress added.'; } catch { $('#cm').textContent = 'That code is not complete. Copy it again from the other version.'; } },
   goal: v => set('goal', +v), spd: v => set('speed', +v), auto: v => set('auto', +v), fx: v => set('fx', +v), voice: v => { set('voice', v); FT.say(LESSONS[0].dlg[0][1]); }, theme: v => set('theme', v)
@@ -186,6 +188,7 @@ if (FT.inClaude) {
     FT.onSave(push); addEventListener('pagehide', push);
   }).catch(() => {});
 } else if (location.protocol.startsWith('http')) {
+  FT.sync.start(ch => { theme(); if (ch && $('#player').hidden && !document.activeElement?.matches('input,textarea,select')) draw(); });
   if ('serviceWorker' in navigator && window.PWA) navigator.serviceWorker.register('sw.js').then(() => setTimeout(fill, 4000)).catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
 }

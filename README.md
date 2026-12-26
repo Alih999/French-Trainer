@@ -35,7 +35,7 @@ No framework and no build step for the app itself: open `index.html` through any
 - `js/core.js` progress and scheduler, `audio.js`, `speech.js`, `ai.js`, `art.js` drawings, `exercises.js`, `session.js`, `views.js` screens, `app.js` buttons and syncing
 - `voice/` one MP3 pack per lesson, `bus/` hands-free tracks
 - `tools/build-pwa.js` makes the installable app in `pwa/`. GitHub Actions runs it on every push to `main`
-- `tests/`: `node --test tests/data.test.js`; with Playwright, `tests/walk.js`, `tests/online.js` and `tests/offline.js`
+- `tests/`: `node --test tests/data.test.js`; with Playwright, `tests/walk.js`, `tests/online.js`, `tests/sync.js` and `tests/offline.js`
 
 Never add the textbook, its audio, or personal data here: this repository is public. `KIT.md` explains how to add lessons.
 
