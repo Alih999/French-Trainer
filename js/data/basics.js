@@ -71,3 +71,12 @@ const BASICS = [
     ['Be careful with false friends', 'Some words look English and mean something else. Learn these as new words.', [['une journée', 'a day (not a journey)'], ['une librairie', 'a bookshop (not a library)'], ['rester', 'to stay (not to rest)']]]],
   q: [[0, 'read', 'solution', 'so-lü-syoⁿ', 'soh-loo-shun', 'soh-lü-tee-on'], [0, 'ask', 'Information, solution, question: un or une?', ['une', 'un'], 'une information'], [1, 'ask', 'How do you think “quality” is in French?', ['la qualité', 'la qualitique', 'la qualiteur'], 'la qualité'], [1, 'ask', 'How do you think “automatic” is in French?', ['automatique', 'automaté', 'automateur'], 'automatique'], [1, 'ask', 'What is un moteur?', ['a motor', 'a motel', 'a mother'], 'un moteur'], [2, 'ask', 'What do you buy in une librairie?', ['books', 'bread', 'nothing, you borrow'], 'une librairie'], [2, 'ask', 'Je reste ici. What does it mean?', ['I am staying here.', 'I am resting here.'], 'Je reste ici.']] },
 ];
+// Verb forms for practice from memory: [the rule it belongs to, other rules it needs, pairs of [French, English]].
+const VERBS = [
+['be', [], [['je suis', 'I am'], ['tu es', 'you are (a friend)'], ['il est', 'he is'], ['elle est', 'she is'], ['nous sommes', 'we are'], ['vous êtes', 'you are (formal)'], ['ils sont', 'they are'], ['elles sont', 'they are (only women)']]],
+['have', [], [['j’ai', 'I have'], ['tu as', 'you have (a friend)'], ['il a', 'he has'], ['elle a', 'she has'], ['nous avons', 'we have'], ['vous avez', 'you have (formal)'], ['ils ont', 'they have'], ['elles ont', 'they have (only women)']]],
+...[['parl', 'speak', 'je '], ['travaill', 'work', 'je '], ['habit', 'live (somewhere)', 'j’'], ['aim', 'like', 'j’']].map(([v, en, je]) => { const s = en.replace(/^\w+/, '$&s'); return ['er', [], [[je + v + 'e', 'I ' + en], ['tu ' + v + 'es', `you ${en} (a friend)`], ['il ' + v + 'e', 'he ' + s], ['elle ' + v + 'e', 'she ' + s], ['nous ' + v + 'ons', 'we ' + en], ['vous ' + v + 'ez', `you ${en} (formal)`], ['ils ' + v + 'ent', 'they ' + en], ['elles ' + v + 'ent', `they ${en} (only women)`]]]; }),
+['say', ['be'], [['je ne suis pas', 'I am not'], ['il n’est pas', 'he is not'], ['elle n’est pas', 'she is not'], ['vous n’êtes pas', 'you are not (formal)']]],
+['say', ['have'], [['je n’ai pas', 'I don’t have'], ['il n’a pas', 'he doesn’t have'], ['vous n’avez pas', 'you don’t have (formal)']]],
+['say', ['er'], [['je ne parle pas', 'I don’t speak'], ['je ne travaille pas', 'I don’t work'], ['je n’habite pas', 'I don’t live (somewhere)']]],
+];

@@ -16,6 +16,7 @@ For Claude, or anyone who edits the app.
 ## Rules, parts and pace
 
 - `js/data/basics.js` holds the 11 rule steps. `before` says which lesson needs the rule. Each question names the card it belongs to. Rules come back for review through the word scheduler, under `r_<id>`.
+- `VERBS`, in the same file, holds verb forms that are asked from memory, mixed. Each form needs a recording and an English line that no other form has. Finished sounds come back too, under `snd:<id>`.
 - In a lesson, example number n must show rule number n. The Learn stop cuts the words into parts of at most five and saves each part as `d2-learn.1`.
 - A drill has three parts: the sentence, the answer, and its English.
 - Every word of the course needs a line in `js/data/gloss.js`: it is what a tap on the word shows.

@@ -4,7 +4,7 @@ const { E, V, icon, setting, put } = FT, $ = s => document.querySelector(s), roo
 const HOME = 'https://alih999.github.io/French-Trainer/';
 const U = FT.U = { v: 'today', arg: '', place: '', plans: {}, mode: '', scene: '', chat: [], busy: 0, live: '', err: '', draft: '', find: '', exam: 0 };
 const TABS = [['today', 'Today'], ['learn', 'Learn'], ['practise', 'Practise'], ['tutor', 'Tutor'], ['me', 'Me']];
-const PARENT = { lesson: 'learn', book: 'learn', sounds: 'practise', words: 'practise', listen: 'practise', exam: 'practise', rules: 'learn' };
+const PARENT = { lesson: 'learn', book: 'learn', sounds: 'practise', words: 'practise', listen: 'practise', exam: 'practise', rules: 'learn', memory: 'learn' };
 
 /* ---------- drawing ---------- */
 const draw = top => {
@@ -29,7 +29,7 @@ const run = (v, fresh) => {
   const [a, ...r] = v.split(':'), arg = r.join(':'), p = FT.plan().find(t => t.id === v), id = p ? v : '';
   if (a === 'track') { playTrack(arg, v); return go('listen'); }
   if (a === 'mode') { openMode(arg); return go('tutor'); }
-  const o = { id }, open = !$('#player').hidden; let ok = !fresh && FT.resume(v, id);
+  const o = { id }, open = !$('#player').hidden; let ok = !fresh && !(a === 'last' && FT.dayNo(new Date(FT.savedSession(v)?.t1 || 0)) !== FT.dayNo()) && FT.resume(v, id);
   if (ok) { if (!open) trail(); return; }
   if (a === 'stop') { const i = arg.lastIndexOf('-'), l = FT.lesson(arg.slice(0, i)), s = FT.STEPS.find(x => x[0] === arg.slice(i + 1)); if (l && s) {
       const of = FT.parts(l), n = s[0] === 'learn' && !FT.done(l, 'learn') ? FT.part(l) : 0;
@@ -37,6 +37,9 @@ const run = (v, fresh) => {
     } }
   if (a === 'base') { const b = BASICS.find(x => x.id === arg); if (b) ok = FT.start('base', arg, FT.base(arg), { ...o, title: b.t, k: 'R' }); }
   if (a === 'rules') ok = FT.start('rules', '', FT.rulesFor(), { ...o, title: 'Rule review', k: 'R' });
+  if (a === 'verbs') ok = FT.start('verbs', '', FT.verbsFor(), { ...o, title: 'Verbs from memory', k: 'W' });
+  if (a === 'sounds') ok = FT.start('sounds', '', FT.soundsFor(), { ...o, title: 'Sound review', k: 'S' });
+  if (a === 'last') ok = FT.start('last', '', FT.lastLook(), { id: 'last', title: 'Today’s words, one last look', k: 'W' });
   if (a === 'words') ok = FT.start('words', '', FT.wordsFor(), { ...o, title: 'Word review', k: 'R' });
   // A tired day: the most useful five minutes, whatever is waiting.
   if (a === 'low') { if (FT.due().length) ok = FT.start('words', '', FT.wordsFor(6), { ...o, title: 'Word review', k: 'R' }); else { const b = FT.nextBase(); return run(FT.rulesDue().length ? 'rules' : b ? 'base:' + b.id : 'ear', fresh); } }
@@ -98,7 +101,7 @@ const saveAudio = async list => {
   } catch { offText('This browser cannot save the audio.'); }
   O.busy = 0;
 };
-const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', 'x2-rules', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
+const fill = () => { const i = Math.max(0, LESSONS.findIndex(l => l.id === FT.current().id)), near = LESSONS.slice(i, i + 3).map(l => l.id), first = ['snd', 'num', 'words', 'x1-words', 'x2-rules', 'x3-verbs', ...near, ...near.map(x => 'x1-' + x)].map(x => 'voice/' + x + '.mp3').concat(['sounds', ...near].map(x => 'bus/' + x + '.mp3')), wifi = navigator.connection?.type === 'wifi' && !navigator.connection.saveData; saveAudio((wifi ? [...first, ...files.filter(f => !first.includes(f))] : first).filter(f => files.includes(f))); };
 
 /* ---------- the word card: tap any French word ---------- */
 const meaning = w => GLOSS[w] || GLOSS[w.replace(/^(?:qu|[ldjnsmtc])'/, '')] || '';
@@ -124,6 +127,7 @@ const A = {
   pl: v => pair('l', +v), pr: v => pair('r', +v), num: (v, b) => FT.sayNumber(+v, +b.dataset.r || 0), both: () => { const e = ex(); FT.playList(e.p.map(w => [w, { v: e.v }, 500])); },
   dlg: () => dlg(1), dlgslow: () => dlg(.75),
   hint: async () => { const e = ex(), s = st(); if (s.busy) return; s.busy = 1; show(); try { const h = await FT.hint(e.w); if (h) put('mem', FT.wkey(e.w), { v: h }); } catch (x) { toast(FT.oops(x)); } s.busy = 0; if (ex() === e) show(); },
+  own: () => { st().own = 1; st().val = FT.S.mem[FT.wkey(ex().w)]?.v || ''; show(); $('#ans')?.focus(); },
   help: () => { const s = st(); s.h = (s.h ?? (ex().help || 0)) + 1; show(); }, give: () => { st().give = 1; FT.hush(); FT.player.check(); },
   saymic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const a = $('#ans'); if (a && ex() === e) a.value = t; }, end: (t, w) => { if (ex() !== e || P().res) return; if (t) s.val = s.heard = t; else s.err = why(w); show(); } }); if (ex() === e) show(); },
   mic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const l = $('#live'); if (l) l.textContent = t; }, end: (t, w) => { if (ex() !== e || P().res) return; if (t) { s.heard = t; FT.player.check(); } else { s.err = why(w); show(); } } }); if (ex() === e && !P().res) show(); },
