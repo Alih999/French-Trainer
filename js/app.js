@@ -76,7 +76,7 @@ const send = async (t, hide) => {
   } catch (e) { c.pop(); if (U.chat === c) { if (!hide) U.draft = t; U.err = FT.oops(e); } }
   U.busy = 0; U.live = ''; if (U.v === 'tutor') draw();
 };
-const why = w => w === 'denied' ? 'The microphone is blocked. Allow it for this page, then try again.' : w === 'offline' ? 'The speech check needs internet. Say it aloud and go on.' : w === 'none' ? 'This browser cannot turn speech into text. Use Chrome.' : 'I did not hear anything. Tap, wait a moment, then speak.';
+const why = w => w === 'denied' ? 'The microphone is blocked. Allow it for this page, then try again.' : w === 'offline' ? 'The phone could not reach Google, which turns speech into text. Check the internet or the VPN.' : w === 'lang' ? 'This phone has no French for speech. Add French in the settings of the Google app, under Voice.' : w === 'audio-capture' ? 'The phone gives no sound from the microphone. Another app may be using it.' : w === 'none' ? 'This browser cannot turn speech into text. Use Chrome.' : 'No words arrived. Tap, wait for the beep, then speak close to the phone. If it happens often, open Me and check the microphone.';
 
 /* ---------- moving progress between the online and the phone version ---------- */
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -122,6 +122,16 @@ const A = {
   mean: async (v, b) => { b.disabled = true; const m = $('#pm'); m.textContent = 'Asking Claude'; try { const r = await FT.ai.json(`Give the English meaning of the French word "${v}" for a beginner, in at most 8 words. If it is a verb form, name the infinitive. Return JSON only: {"en":""}`); m.textContent = String(r?.en || '').slice(0, 120); } catch (e) { m.textContent = FT.oops(e); } },
   // in a session
   acc: v => { const a = $('#ans'); if (!a || a.disabled) return; const s = a.selectionStart ?? a.value.length; a.setRangeText(v, s, a.selectionEnd ?? s, 'end'); a.focus(); a.dispatchEvent(new Event('input', { bubbles: true })); },
+  del: () => { const a = $('#ans'); if (!a || a.disabled) return; const e = a.selectionEnd ?? a.value.length, s = a.selectionStart ?? e; a.setRangeText('', s === e ? Math.max(0, s - 1) : s, e, 'end'); a.focus(); a.dispatchEvent(new Event('input', { bubbles: true })); },
+  kb: () => { put('set', 'kb', { v: +setting('kb', 0) ? 0 : 1 }); document.activeElement?.blur(); show(); $('#ans')?.focus(); },
+  // First the sound itself, then the words: so it is clear which of the two fails.
+  miccheck: async (v, b) => {
+    const m = $('#mck'), say = t => { if (m.isConnected) m.innerHTML = t; }; b.disabled = true;
+    say('<p><b>1 of 2. Speak now:</b> <span lang="fr">Bonjour, ça va ?</span></p><div class="level"><i style="width:0"></i></div>'); const top = await FT.loud(4000, x => { const i = m.querySelector('.level i'); if (i) i.style.width = x + '%'; });
+    if (top < 3) { say(`<p class="note bad">${top < 0 ? why('denied') : 'No sound arrives. Is a headset connected, or is another app using the microphone? Take it off or close it, then check again.'}</p>`); b.disabled = false; return; }
+    say('<p><b>2 of 2. Say it again:</b> <span lang="fr">Bonjour, ça va ?</span></p><p class="live" id="mcl"></p>');
+    FT.listen({ live: t => { const l = $('#mcl'); if (l) l.textContent = t; }, end: (t, w) => { b.disabled = false; say(t ? `<p class="note"><b>It works.</b> The phone heard: <span lang="fr">${E(t)}</span>${top < 12 ? ' The sound is quiet. Hold the phone closer.' : ''}</p>` : `<p class="note bad"><b>The microphone works, but the phone does not turn the sound into words.</b> ${w === 'offline' ? 'Chrome sends the sound to Google for that, and it could not reach it. Check the internet or the VPN.' : why(w)} Until then, use “Record me and compare”, or speak with Claude in the project chat.</p>`); } });
+  },
   pick: v => { if (P().res) return; const e = ex(); st().pick = +v; if (e.t === 'ear') return FT.player.check(); show(); const f = (e.of || e.t === 'gap') && !e.say && FT.choice(e, +v); if (f) FT.say(f); },
   tile: v => { (st().used ||= []).push(+v); if (!ex().say) { const w = ex().bank[v]; if (FT.hasClip(w)) FT.say(w); } show(); }, untile: v => { st().used.splice(+v, 1); show(); },
   pl: v => pair('l', +v), pr: v => pair('r', +v), num: (v, b) => FT.sayNumber(+v, +b.dataset.r || 0), both: () => { const e = ex(); FT.playList(e.p.map(w => [w, { v: e.v }, 500])); },
@@ -129,8 +139,8 @@ const A = {
   hint: async () => { const e = ex(), s = st(); if (s.busy) return; s.busy = 1; show(); try { const h = await FT.hint(e.w); if (h) put('mem', FT.wkey(e.w), { v: h }); } catch (x) { toast(FT.oops(x)); } s.busy = 0; if (ex() === e) show(); },
   own: () => { st().own = 1; st().val = FT.S.mem[FT.wkey(ex().w)]?.v || ''; show(); $('#ans')?.focus(); },
   help: () => { const s = st(); s.h = (s.h ?? (ex().help || 0)) + 1; show(); }, give: () => { st().give = 1; FT.hush(); FT.player.check(); },
-  saymic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const a = $('#ans'); if (a && ex() === e) a.value = t; }, end: (t, w) => { if (ex() !== e || P().res) return; if (t) s.val = s.heard = t; else s.err = why(w); show(); } }); if (ex() === e) show(); },
-  mic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const l = $('#live'); if (l) l.textContent = t; }, end: (t, w) => { if (ex() !== e || P().res) return; if (t) { s.heard = t; FT.player.check(); } else { s.err = why(w); show(); } } }); if (ex() === e && !P().res) show(); },
+  saymic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const a = $('#ans'); if (a && ex() === e) a.value = t; }, end: (t, w, alts) => { if (ex() !== e || P().res) return; if (t) s.val = s.heard = (alts || []).find(a => FT.judge(e.w, a, a, e.v).ok) || t; else s.err = why(w); show(); } }); if (ex() === e) show(); },
+  mic: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(); s.err = ''; FT.listen({ live: t => { const l = $('#live'); if (l) l.textContent = t; }, end: (t, w, alts) => { if (ex() !== e || P().res) return; if (t) { s.heard = t; s.alts = alts; FT.player.check(); } else { s.err = why(w); show(); } } }); if (ex() === e && !P().res) show(); },
   talk: () => { if (FT.listening) return FT.hush(); const e = ex(), s = st(), was = s.val && !FT.echo(e, s.val) ? s.val + ' ' : ''; s.err = ''; FT.listen({ long: 1, max: 60000, live: t => { const a = $('#ans'); if (a) a.value = was + t; }, end: (t, w) => { if (ex() !== e) return; if (t) s.val = was + t; else s.err = why(w); FT.player.keep(); show(); } }); if (ex() === e) show(); },
   rec: () => { const e = ex(); FT.record(show, async b => { if (ex() !== e) return; if (!b) { st().err = why('denied'); toast(st().err); return show(); } show(); await FT.say(e.fr); if (ex() === e) FT.playBlob(b, 1); }); },
   correct: async () => { const e = ex(), s = st(); if (!s.val?.trim()) { s.err = 'Write or say something first.'; return show(); } s.busy = 1; s.err = ''; show(); try { s.fix = await FT.correct(e.kind, (e.q ? e.q + ' ' : '') + e.task, s.val); } catch (x) { s.err = FT.oops(x); } s.busy = 0; if (ex() === e) { FT.player.keep(); show(); } },
@@ -182,6 +192,9 @@ document.addEventListener('keydown', e => {
   if (!typing && /^[1-4]$/.test(e.key)) $('#player').querySelectorAll('[data-a=pick]')[e.key - 1]?.click();
 });
 
+// The session fills only what the phone keyboard leaves free, so that the main button is never under it.
+const fit = () => { const w = window.visualViewport; if (!w || w.scale > 1.05) return; root.style.setProperty('--vh', Math.round(w.height) + 'px'); root.style.setProperty('--vt', Math.round(w.offsetTop) + 'px'); };
+window.visualViewport?.addEventListener('resize', () => { fit(); const a = document.activeElement; if (a?.id === 'ans') a.scrollIntoView({ block: 'center' }); }); window.visualViewport?.addEventListener('scroll', fit); fit();
 FT.add({ draw, refresh });
 theme();
 const boot = d => { if (d?.v && V[d.v]) { const { typed, ...r } = d; Object.assign(U, r, { busy: 0 }); } draw(1); };

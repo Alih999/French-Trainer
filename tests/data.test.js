@@ -89,6 +89,16 @@ test('today’s words: the last look and the count of new words', () => {
   const l = LESSONS[4], before = FT.newToday(); FT.review(FT.wkey(l.vocab[0]), 3); assert.equal(FT.newToday(), before + 1); assert.ok(FT.todayWords().some(c => c.w === l.vocab[0]));
   FT.review('snd:y', 3); FT.review('r_be', 3); assert.equal(FT.newToday(), before + 1); assert.ok(FT.lastLook().length <= 6);
 });
+test('a chat lesson counts once and brings its words', () => {
+  const S = FT.S, d = FT.dayNo(), was = [FT.mins(d), FT.week().S, FT.newToday()], x = { talk: { c1: { d, m: '10', s: 'Greetings', w: [['à bientôt', 'see you soon'], ['Merci', 'thanks'], ['bad']], t: 5 } } };
+  FT.merge(S, x); FT.merge(S, JSON.parse(JSON.stringify(x))); assert.deepEqual([FT.mins(d), FT.week().S, FT.newToday()], [was[0] + 10, was[1] + 20, was[2]]);
+  const w = FT.talkWords().map(w => w[0]); assert.ok(w.includes('à bientôt') && w.includes('merci') && w.length === 2); assert.ok(FT.due().some(c => c.w[0] === 'à bientôt')); delete S.talk.c1;
+});
+test('missing words have a hint that holds the answer or its rule, and letters to build it', () => {
+  for (const l of LESSONS) for (const x of FT.BUILD.write(l).filter(x => x.t === 'gap')) { assert.ok(x.hint, x.q); const h = FT.X.gap.html(x, { h: 2 }, null); assert.match(h, /The rule/); }
+  const s = FT.BUILD.write(LESSONS[0]).find(x => x.a === 'suis'); assert.match(s.hint, /je suis/); assert.equal(FT.X.gap.check(s, { give: 1 }).ok, false);
+  assert.ok([...'suis'].every(c => FT.keys('suis').includes(c)) && FT.keys('suis').length > 5);
+});
 test('speaking answers: a first word, and a repeated question is noticed', () => {
   const ask = LESSONS.slice(0, 8).flatMap(l => FT.BUILD.speak(l).filter(e => e.t === 'open')), q = ask.find(e => e.q === 'Vous êtes ingénieur ?');
   assert.equal(FT.starter(q), 'Oui, je suis …'); assert.equal(FT.starter(ask[0]), 'Bonjour ! Je suis …');

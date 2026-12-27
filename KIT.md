@@ -40,3 +40,9 @@ The clips for sound pairs, letters and the words of lessons 1 to 7 were hand-pic
 ## Saving the phone's progress online
 
 `js/sync.js` runs only in the phone app. It writes `progress/app.json` in the owner's private journal: `saved` (time), `report` (text for a teacher) and `data` (the same object as `FT.S`). The owner makes a GitHub key for that one repository and pastes it under Me. The key lives in that phone's browser only: never put one in this repository, in a progress code or in a chat. The online version cannot reach GitHub: to join the two, merge `data` with its database document `progress/main`.
+
+## Lessons from the chat
+
+`node tools/chat-lesson.js lesson.json` turns a lesson given in the project chat into data for the app and a link. Opening the link on the phone adds the minutes, the words and the mistakes. The same date and summary count once. The format is at the top of the tool. Real lessons are personal: keep them out of this repository.
+
+`node tests/phone.js` checks what goes wrong only on a phone: the open keyboard, the letter buttons, and a speech recogniser that stops early, repeats itself or hears nothing. It uses a pretend recogniser, so try the real one with Me > Check the microphone.
