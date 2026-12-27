@@ -13,7 +13,7 @@ const bare = t => key(t).replace(/-/g, ' ').normalize('NFD').replace(/[\u0300-\u
 /* ---------- saved progress ----------
    S has one object per kind of thing. Every item carries a time t; when two copies meet, the newer item wins.
    Days are different: points from both copies are kept. The key and shape are the same as in versions 1 and 2. */
-const KEY = 'frtrainer1', GROUPS = ['done', 'cards', 'draft', 'extra', 'err', 'days', 'tests', 'ear', 'pron', 'set', 'mem', 'chat'];
+const KEY = 'frtrainer1', GROUPS = ['done', 'cards', 'draft', 'extra', 'err', 'days', 'tests', 'ear', 'pron', 'set', 'mem', 'chat', 'talk'];
 const blank = () => Object.fromEntries(GROUPS.map(g => [g, {}]));
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const mergeDay = (a, b) => {
@@ -28,6 +28,8 @@ const tidy = (g, x) => {
   const n = { ...x, t: Math.min(+x.t || 0, Date.now() + 864e5) };
   for (const f of NUM[g] || []) if (f in n) n[f] = +n[f] || 0;
   if (g === 'days') { n.x = Object.fromEntries(['L', 'R', 'W', 'S'].filter(k => +x.x?.[k]).map(k => [k, +x.x[k]])); if (isObj(x.plan)) n.plan = Object.fromEntries(Object.entries(x.plan).filter(([, p]) => Array.isArray(p)).map(([w, p]) => [w, p.filter(q => isObj(q) && /^[LRWS]$/.test(q.k)).map(q => ({ id: String(q.id), t: String(q.t), d: String(q.d), k: q.k, m: +q.m || 5 }))])); else delete n.plan; }
+  // A lesson in the project chat: day d, minutes m, words w as [French, English], a line s about it.
+  if (g === 'talk') { n.d = Math.round(+x.d) || dayNo(); n.m = Math.min(240, Math.max(0, Math.round(+x.m) || 0)); n.s = String(x.s || '').slice(0, 300); n.w = (Array.isArray(x.w) ? x.w : []).filter(w => Array.isArray(w) && w.length > 1 && w[0] && w[1]).slice(0, 40).map(w => [String(w[0]).slice(0, 80), String(w[1]).slice(0, 120)]); }
   if (g === 'set' && typeof n.v !== 'number') n.v = String(n.v).slice(0, 80);
   return n;
 };
@@ -62,15 +64,18 @@ const touch = o => { const d = dayNo(), was = day(d); S.days[d] = { ...was, ...o
 const total = d => Object.values(d.x || {}).reduce((a, b) => a + (+b || 0), 0);
 const goal = () => +setting('goal', 40);
 const xp = (k, n) => { const o = day(), x = { ...o.x }; x[k] = (+x[k] || 0) + n; touch({ x }); };
-const week = () => { const w = { L: 0, R: 0, W: 0, S: 0 }; for (let d = dayNo() - 6; d <= dayNo(); d++) for (const k in w) w[k] += +S.days[d]?.x?.[k] || 0; return w; };
+// Lessons in the project chat are kept apart from the app's own days, so that joining two copies never counts one twice.
+const talks = d => Object.values(S.talk).filter(x => x.d === d), talkMin = d => talks(d).reduce((a, x) => a + x.m, 0);
+const mins = d => (+S.days[d]?.m || 0) + talkMin(d), points = d => total(day(d)) + 2 * talkMin(d);
+const week = () => { const w = { L: 0, R: 0, W: 0, S: 0 }; for (let d = dayNo() - 6; d <= dayNo(); d++) for (const k in w) w[k] += (+S.days[d]?.x?.[k] || 0) + (k === 'S' ? 2 * talkMin(d) : 0); return w; };
 // The goal is a week, not a day: a low day is fine. Hours rise from 2 to 6, then to what the date needs.
 // Alliance Française plans about 650 hours of class up to B2: about 14 a week for one year, 9 a week for a year and a half.
 const monday = () => { const d = dayNo(); return d - (d + 3) % 7; };
-const weekMin = () => { let n = 0; for (let d = monday(); d <= dayNo(); d++) n += +S.days[d]?.m || 0; return n; };
-const weekDays = () => { let n = 0; for (let d = monday(); d <= dayNo(); d++) if (total(day(d)) || day(d).m) n++; return n; };
-const weekNo = () => { const f = Math.min(dayNo(), ...Object.keys(S.days).filter(d => total(S.days[d])).map(Number)); return Math.floor((dayNo() - f) / 7) + 1; };
+const weekMin = () => { let n = 0; for (let d = monday(); d <= dayNo(); d++) n += mins(d); return n; };
+const weekDays = () => { let n = 0; for (let d = monday(); d <= dayNo(); d++) if (points(d) || mins(d)) n++; return n; };
+const weekNo = () => { const f = Math.min(dayNo(), ...Object.keys(S.days).filter(d => total(S.days[d])).map(Number), ...Object.values(S.talk).map(x => x.d)); return Math.floor((dayNo() - f) / 7) + 1; };
 const weekGoal = () => { const w = weekNo(); return 60 * (w <= 2 ? 2 : w <= 8 ? 6 : +setting('months', 12) > 12 ? 9 : 14); };
-const streak = () => { let d = dayNo(), n = 0; if (!total(day(d))) d--; while (total(day(d))) { n++; d--; } return n; };
+const streak = () => { let d = dayNo(), n = 0; if (!points(d)) d--; while (points(d)) { n++; d--; } return n; };
 
 /* ---------- word scheduler: FSRS-6 with its published default weights ----------
    Each word has a stability s (days until recall falls to 90%) and a difficulty d (1 to 10).
@@ -126,11 +131,14 @@ const newLimit = () => { const n = wordKeys().length; return due().length > 25 ?
 const rulesDue = () => BASICS.filter(b => baseDone(b) && (card('r_' + b.id)?.due ?? 0) <= dayNo());
 const soundsDue = () => SOUNDS.filter(x => S.done['snd-' + x.id]?.v && (card('snd:' + x.id)?.due ?? 0) <= dayNo());
 const wkey = w => w[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_');
-const vocabAll = () => [...lessons().flatMap(l => l.vocab), ...Object.values(EDW).flat()];
+const taught = () => [...lessons().flatMap(l => l.vocab), ...Object.values(EDW).flat()];
+// Words from chat lessons: the course's own card when it has one, or a new card.
+const talkWords = () => { const all = taught(), seen = new Set(); return Object.values(S.talk).flatMap(x => x.w).map(w => all.find(v => wkey(v) === wkey(w) || key(plain(v[0])) === key(plain(w[0]))) || w).filter(w => !seen.has(wkey(w)) && seen.add(wkey(w))); };
+const vocabAll = () => { const a = taught(); return [...a, ...talkWords().filter(w => !a.includes(w))]; };
 // The deck: words of lessons whose Learn stop is finished or half done, plus textbook words the learner added.
 const deck = () => {
   const a = lessons().flatMap(l => done(l, 'learn') ? l.vocab : l.vocab.filter(w => S.cards[wkey(w)])), b = Object.keys(EDW).filter(n => S.done['edw-' + n]?.v).flatMap(n => EDW[n]), seen = new Set();
-  return [...a, ...b].map(w => ({ k: wkey(w), w })).filter(c => !seen.has(c.k) && seen.add(c.k));
+  return [...a, ...b, ...talkWords()].map(w => ({ k: wkey(w), w })).filter(c => !seen.has(c.k) && seen.add(c.k));
 };
 const due = () => deck().filter(c => (card(c.k)?.due ?? 0) <= dayNo());
 // The words of today: new ones first, then the ones that were hard.
@@ -144,6 +152,6 @@ const mastery = k => LESSONS.reduce((a, l) => { const x = S.done[l.id + '-' + ST
 const addErr = (wrong, right, rule) => { if (wrong && right && bare(wrong) !== bare(right)) put('err', bare(right).replace(/[^a-z0-9]+/g, '_').slice(0, 60) || 'x', { wrong: String(wrong).slice(0, 300), right: String(right).slice(0, 300), rule: String(rule || '').slice(0, 300) }); };
 const errors = () => Object.entries(S.err).filter(([, e]) => !e.ok).map(([id, e]) => ({ id, ...e })).sort((a, b) => b.t - a.t);
 
-FT.add({ E, dayNo, shuffle, key, plain, bare, GROUPS, merge, blank, put, save, setting, day, touch, total, goal, xp, week, streak, weekMin, weekDays, weekNo, weekGoal, grade, recall, card, review, strength, STEPS, SK, validLesson, lessons, lesson, done, full, current, parts, part, slice, baseDone, baseFor, nextBase, wordKeys, newToday, todayWords, newLimit, rulesDue, soundsDue, wkey, vocabAll, deck, due, soundsDone, mastery, addErr, errors,
+FT.add({ E, dayNo, shuffle, key, plain, bare, GROUPS, merge, blank, put, save, setting, day, touch, total, goal, xp, week, streak, mins, points, talkWords, weekMin, weekDays, weekNo, weekGoal, grade, recall, card, review, strength, STEPS, SK, validLesson, lessons, lesson, done, full, current, parts, part, slice, baseDone, baseFor, nextBase, wordKeys, newToday, todayWords, newLimit, rulesDue, soundsDue, wkey, vocabAll, deck, due, soundsDone, mastery, addErr, errors,
   get S() { return S; }, get saveOK() { return saveOK; }, onSave: f => listeners.push(f), flush: () => listeners.forEach(f => f(S)) });
 }
